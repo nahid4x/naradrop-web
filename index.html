@@ -1,0 +1,2773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NaraDrop — Instant, Private File Transfer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg-0:#050508; --bg-1:#08070d; --bg-2:#0c0a14;
+  --glass:rgba(255,255,255,0.03); --glass-hi:rgba(255,255,255,0.055);
+  --border:rgba(255,255,255,0.085); --border-hi:rgba(255,255,255,0.18);
+  --violet:#8471ff; --violet-soft:#b3a6ff; --blue:#5b8cff;
+  --violet-dim:rgba(132,113,255,0.15);
+  --text-hi:#f6f5fc; --text-mid:rgba(235,233,245,0.62); --text-low:rgba(235,233,245,0.38); --text-floor:rgba(235,233,245,0.22);
+  --success:#6fe0a6; --success-dim:rgba(111,224,166,0.14);
+  --warn:#f0b06c; --warn-dim:rgba(240,176,108,0.14);
+  --danger:#f28b8b; --danger-dim:rgba(242,139,139,0.13);
+  --r-xl:24px; --r-lg:20px; --r-md:14px; --r-pill:999px;
+  --ease:cubic-bezier(0.16,1,0.3,1); --ease-spring:cubic-bezier(0.34,1.56,0.64,1);
+  --shadow:0 30px 80px -28px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.05) inset;
+  --mx:50%; --my:50%;
+  --accent:#8471ff; --accent-light:#b3a6ff; --accent-glow:rgba(132,113,255,0.45);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{background:var(--bg-0);color-scheme:dark;scroll-behavior:smooth;-webkit-text-size-adjust:100%;height:auto;overflow-x:hidden;overflow-y:auto;}
+body{
+  background:transparent; color:var(--text-hi); font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  font-size:15px; line-height:1.6; min-height:100vh; height:auto; -webkit-font-smoothing:antialiased;
+  overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-y:auto; touch-action:pan-y;
+}
+.mono{font-family:'JetBrains Mono',monospace;}
+::selection{background:rgba(132,113,255,0.35);color:#fff;}
+:focus-visible{outline:2px solid var(--accent-light);outline-offset:3px;border-radius:8px;}
+button,input{font-family:inherit;}
+a{color:inherit;}
+
+/* background */
+#sceneWrap{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+/* fullscreen cinematic video */
+#bgVideo{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;object-position:center;
+  pointer-events:none;user-select:none;
+  opacity:0.92;
+  filter:brightness(0.62) saturate(1.8) contrast(1.25);
+}
+
+/* dark cinematic overlay */
+.bg-base{position:absolute;inset:0;background:radial-gradient(ellipse 70% 50% at 15% 0%,color-mix(in srgb,var(--accent) 28%,transparent),transparent 70%),radial-gradient(ellipse 60% 55% at 95% 85%,rgba(34,211,238,.16),transparent 70%),linear-gradient(180deg,var(--bg-2),var(--bg-0));}
+.bg-glow-a{display:none;}
+.bg-glow-b{display:none;}
+@keyframes breathe{0%,100%{opacity:1;transform:translate(0,0) scale(1)}50%{opacity:0.72;transform:translate(12px,8px) scale(1.05)}}
+@keyframes driftR{0%,100%{transform:translateY(0)}50%{transform:translateY(-26px)}}
+#particleCanvas{position:absolute;inset:0;width:100%;height:100%;}
+/* vignette — edge darkening for cinematic depth */
+.grain-vig{position:absolute;inset:0;background:radial-gradient(ellipse 85% 80% at 50% 50%,transparent 50%,rgba(2,2,4,0.55) 100%);}
+
+/* toasts */
+.toast-stack{position:fixed;top:20px;right:20px;z-index:3000;display:flex;flex-direction:column;gap:10px;max-width:88vw;}
+.toast{background:linear-gradient(160deg,rgba(24,20,34,0.92),rgba(9,8,14,0.9));border:1px solid var(--border-hi);border-radius:18px;padding:14px 17px;max-width:308px;min-width:230px;backdrop-filter:blur(32px) saturate(1.5);display:flex;gap:12px;align-items:flex-start;box-shadow:var(--shadow);animation:toastIn 0.4s var(--ease-spring);}
+@keyframes toastIn{from{opacity:0;transform:translateX(28px) scale(0.94)}to{opacity:1;transform:none}}
+.toast-icon{width:30px;height:30px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.toast-icon svg{width:15px;height:15px;}
+.toast.success .toast-icon{background:var(--success-dim);color:var(--success);}
+.toast.error .toast-icon{background:var(--danger-dim);color:var(--danger);}
+.toast.info .toast-icon{background:var(--accent-dim);color:var(--accent-light);}
+.toast-title{font-size:12.5px;font-weight:700;margin-bottom:2px;}
+.toast-body{font-size:11.5px;color:var(--text-mid);line-height:1.5;}
+
+/* role screen */
+#roleScreen{position:relative;min-height:100vh;min-height:100dvh;height:auto;z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;background:transparent;animation:pageIn 0.8s var(--ease) both;}
+@keyframes pageIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:54px;}
+.brand .mark{width:34px;height:34px;border-radius:11px;background:transparent;display:flex;align-items:center;justify-content:center;box-shadow:none;}
+.brand .mark svg{width:17px;height:17px;color:#0a0714;}
+
+/* 3D cube spinner logo — color follows --accent-light automatically */
+.mark .spinner{
+  width:22px;height:22px;
+  --clr:var(--accent-light);
+  --clr-alpha:color-mix(in srgb,var(--accent-light) 14%,transparent);
+  animation:spinner 1.6s infinite ease;
+  transform-style:preserve-3d;
+  position:relative;
+  flex-shrink:0;
+}
+.mark .spinner>div{
+  background-color:var(--clr-alpha);
+  height:100%;position:absolute;width:100%;
+  border:1.8px solid var(--clr);
+  border-radius:2px;
+}
+.mark .spinner div:nth-of-type(1){transform:translateZ(-11px) rotateY(180deg);}
+.mark .spinner div:nth-of-type(2){transform:rotateY(-270deg) translateX(50%);transform-origin:top right;}
+.mark .spinner div:nth-of-type(3){transform:rotateY(270deg) translateX(-50%);transform-origin:center left;}
+.mark .spinner div:nth-of-type(4){transform:rotateX(90deg) translateY(-50%);transform-origin:top center;}
+.mark .spinner div:nth-of-type(5){transform:rotateX(-90deg) translateY(50%);transform-origin:bottom center;}
+.mark .spinner div:nth-of-type(6){transform:translateZ(11px);}
+@keyframes spinner{
+  0%  {transform:rotate(45deg) rotateX(-25deg)   rotateY(25deg);}
+  50% {transform:rotate(45deg) rotateX(-385deg)  rotateY(25deg);}
+  100%{transform:rotate(45deg) rotateX(-385deg)  rotateY(385deg);}
+}
+.brand .word{font-size:15px;font-weight:700;letter-spacing:-0.01em;}
+.role-eyebrow{font-size:11px;font-weight:600;letter-spacing:0.2em;text-transform:uppercase;color:var(--accent-light);margin-bottom:22px;display:flex;align-items:center;gap:14px;}
+.role-eyebrow::before,.role-eyebrow::after{content:'';display:block;height:1px;width:32px;background:linear-gradient(90deg,transparent,var(--border-hi));}
+.role-eyebrow::after{background:linear-gradient(90deg,var(--border-hi),transparent);}
+.role-head{font-size:clamp(36px,7.5vw,64px);font-weight:700;letter-spacing:-0.035em;text-align:center;margin-bottom:16px;line-height:1.05;}
+.role-head em{font-style:normal;background:linear-gradient(135deg,var(--accent-light),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.role-sub{font-size:15.5px;color:var(--text-mid);text-align:center;margin-bottom:52px;max-width:420px;line-height:1.75;}
+.role-cards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:520px;width:100%;}
+.role-card{flex:1;min-width:216px;max-width:246px;border-radius:var(--r-xl);cursor:pointer;background:linear-gradient(160deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));border:1px solid var(--border);backdrop-filter:blur(30px) saturate(1.5);box-shadow:var(--shadow);padding:36px 26px 30px;text-align:center;transition:transform 0.35s var(--ease),border-color 0.3s,box-shadow 0.3s;position:relative;overflow:hidden;}
+.role-card::before{content:'';position:absolute;top:0;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.22),transparent);}
+.role-card:hover{transform:translateY(-4px);border-color:var(--border-hi);box-shadow:var(--shadow), 0 0 70px -18px var(--accent-glow);}
+.role-icon{width:54px;height:54px;border-radius:16px;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,var(--accent-dim),rgba(132,113,255,0.05));border:1px solid rgba(132,113,255,0.3);}
+.role-icon svg{width:22px;height:22px;color:var(--accent-light);}
+.role-name{font-size:16px;font-weight:700;margin-bottom:8px;letter-spacing:-0.01em;}
+.role-desc{font-size:12.5px;line-height:1.7;color:var(--text-mid);}
+
+/* app shell */
+#appShell{position:relative;z-index:1;display:none;min-height:100dvh;height:auto;flex-direction:column;align-items:center;}
+#appShell.active{display:flex;}
+
+.topnav-wrap{position:sticky;top:16px;z-index:200;width:100%;display:flex;justify-content:center;padding:0 16px;margin-bottom:8px;}
+.topnav{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px;border-radius:var(--r-pill);background:rgba(16,13,22,0.65);border:1px solid var(--border);backdrop-filter:blur(32px) saturate(1.6);box-shadow:var(--shadow);max-width:96vw;overflow-x:auto;}
+.topnav::-webkit-scrollbar{display:none;}
+
+/* themed scrollbars — follow the selected accent color */
+html{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
+*{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
+::-webkit-scrollbar{width:11px;height:11px;}
+::-webkit-scrollbar-track{background:rgba(255,255,255,0.04);border-radius:99px;}
+::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg,var(--accent-light),var(--accent));
+  border-radius:99px;
+  border:2px solid var(--bg-0);
+  background-clip:padding-box;
+}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--accent-light),var(--accent-light));background-clip:padding-box;}
+::-webkit-scrollbar-corner{background:transparent;}
+::-webkit-scrollbar-button{display:none;height:0;width:0;}
+.tn-brand{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;flex-shrink:0;}
+.tn-brand .mark{width:24px;height:24px;border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.tn-brand .mark svg{width:12px;height:12px;color:#0a0714;}
+.tn-brand .word{font-size:13px;font-weight:700;letter-spacing:-0.01em;white-space:nowrap;}
+.tn-divider{width:1px;height:20px;background:var(--border);flex-shrink:0;margin:0 2px;}
+.tn-item{display:flex;align-items:center;gap:7px;padding:9px 15px;border-radius:var(--r-pill);font-size:12.5px;font-weight:600;color:var(--text-mid);cursor:pointer;white-space:nowrap;transition:all 0.22s var(--ease);flex-shrink:0;border:1px solid transparent;}
+.tn-item svg{width:14px;height:14px;opacity:0.8;flex-shrink:0;}
+.tn-item:hover{color:var(--text-hi);background:rgba(255,255,255,0.045);}
+.tn-item.active{color:#fff;background:linear-gradient(135deg,var(--accent-dim),rgba(132,113,255,0.13));border-color:rgba(132,113,255,0.38);}
+.tn-badge{font-size:10px;font-weight:700;background:var(--accent-dim);color:var(--accent-light);padding:1px 6px;border-radius:99px;min-width:16px;text-align:center;}
+.tn-status{display:flex;align-items:center;gap:7px;padding:9px 14px 9px 12px;border-radius:var(--r-pill);cursor:pointer;flex-shrink:0;margin-left:2px;}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.dot.offline{background:var(--text-floor);}
+.dot.connecting{background:var(--warn);animation:dotpulse 1s ease-in-out infinite;}
+.dot.online{background:var(--success);box-shadow:0 0 6px var(--success);animation:dotpulse 2.6s ease-in-out infinite;}
+@keyframes dotpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.6)}}
+.tn-status span{font-size:12px;color:var(--text-mid);font-weight:500;}
+.tn-swap{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text-mid);cursor:pointer;flex-shrink:0;margin-left:2px;transition:all 0.2s;}
+.tn-swap:hover{color:var(--text-hi);background:rgba(255,255,255,0.06);}
+.tn-swap svg{width:15px;height:15px;}
+
+.main-col{width:100%;max-width:680px;padding:20px 20px 100px;display:flex;flex-direction:column;align-items:center;}
+.view-section{display:none;width:100%;animation:pageIn 0.5s var(--ease) both;}
+.view-section.active{display:flex;flex-direction:column;align-items:center;gap:16px;}
+
+.page-hero{text-align:center;padding:30px 0 8px;}
+.page-hero .eyebrow{font-size:11px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;color:var(--accent-light);margin-bottom:14px;}
+.page-hero h1{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-0.03em;line-height:1.08;margin-bottom:10px;}
+.page-hero p{font-size:14.5px;color:var(--text-mid);max-width:400px;margin:0 auto;}
+
+.view-title-row{width:100%;text-align:center;margin-bottom:2px;}
+.view-title{font-size:26px;font-weight:700;letter-spacing:-0.025em;}
+.view-sub{font-size:13px;color:var(--text-low);margin-top:4px;}
+
+.action-pills{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:6px;}
+
+/* glass card */
+.card{width:100%;border-radius:var(--r-xl);position:relative;overflow:hidden;padding:28px;background:linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.014));border:1px solid var(--border);backdrop-filter:blur(40px) saturate(1.6);box-shadow:var(--shadow);transition:transform 0.4s var(--ease),border-color 0.35s,box-shadow 0.35s;}
+.card::before{content:'';position:absolute;top:0;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.22),transparent);}
+.card:hover{border-color:var(--border-hi);box-shadow:var(--shadow), 0 0 70px -22px rgba(132,113,255,0.35);}
+.card-glow{position:absolute;top:-60px;right:-60px;width:220px;height:220px;border-radius:50%;pointer-events:none;opacity:0.65;background:radial-gradient(circle,var(--accent-glow) 0%,transparent 70%);filter:blur(30px);}
+.section-label{font-size:11px;font-weight:700;letter-spacing:0.12em;color:var(--accent-light);text-transform:uppercase;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;}
+
+/* stat row */
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%;}
+.stat-tile{border-radius:var(--r-lg);padding:22px 16px;background:linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.012));border:1px solid var(--border);backdrop-filter:blur(26px);text-align:center;transition:transform 0.35s var(--ease),border-color 0.3s,box-shadow 0.3s;}
+.stat-tile:hover{transform:translateY(-3px);border-color:var(--border-hi);}
+.stat-tile.clickable{cursor:pointer;}
+.stat-tile.clickable:hover{box-shadow:0 18px 40px -22px var(--accent-glow);}
+.stat-tile.clickable:active{transform:translateY(-1px);}
+.stat-label{font-size:10.5px;font-weight:600;color:var(--text-low);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;}
+.stat-value{font-size:34px;font-weight:700;letter-spacing:-0.03em;line-height:1;}
+.stat-value.green{color:var(--success);}
+.stat-value.blue{color:var(--accent-light);}
+.stat-value.amber{color:var(--warn);}
+
+/* ===== PREMIUM BUTTONS ===== */
+.btn{
+  font-size:13px;font-weight:600;padding:12px 20px;border-radius:var(--r-pill);
+  border:1px solid var(--border);
+  background:
+    radial-gradient(140px circle at var(--mx) var(--my), rgba(255,255,255,0.10), transparent 60%),
+    linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015));
+  backdrop-filter:blur(18px);
+  color:var(--text-hi);cursor:pointer;
+  transition:transform 0.28s var(--ease-spring),background 0.25s,border-color 0.25s,box-shadow 0.3s;
+  display:inline-flex;align-items:center;gap:8px;white-space:nowrap;letter-spacing:-0.005em;
+  position:relative;overflow:hidden;isolation:isolate;
+}
+.btn svg{width:15px;height:15px;}
+.btn:hover{border-color:var(--border-hi);transform:translateY(-2px);box-shadow:0 14px 32px -14px var(--accent-glow);}
+.btn:active{transform:scale(0.96);transition-duration:0.1s;}
+
+.btn-primary,.btn-broadcast,.btn-connect{
+  background:linear-gradient(90deg,var(--accent-light) 0%,var(--accent) 100%);
+  border:1px solid rgba(179,166,255,0.55);color:#0e0a1c;font-weight:700;
+  box-shadow:0 10px 30px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.42);
+}
+.btn-primary:hover,.btn-broadcast:hover:not(:disabled),.btn-connect:hover:not(:disabled){
+  box-shadow:0 16px 42px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.55);
+  transform:translateY(-2.5px);
+}
+.btn-primary:disabled{opacity:0.3;filter:saturate(0.4);cursor:not-allowed;transform:none;box-shadow:none;}
+.btn-ghost{background:linear-gradient(160deg, rgba(255,255,255,0.025), rgba(255,255,255,0.005));}
+.btn-danger{background:rgba(242,139,139,0.06);border-color:rgba(242,139,139,0.28);color:var(--danger);}
+.btn-danger:hover{background:var(--danger-dim);border-color:rgba(242,139,139,0.45);}
+.btn-sm{font-size:11.5px;padding:8px 15px;}
+.btn-full{width:100%;justify-content:center;}
+.btn:disabled{opacity:0.3;filter:grayscale(0.3);cursor:not-allowed;transform:none!important;box-shadow:none;}
+
+/* shine sweep — generic hover (btn and btn-connect only; btn-broadcast has its own) */
+.btn::after,.btn-connect::after{
+  content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;
+  background:linear-gradient(115deg, transparent 0%, rgba(255,255,255,0.28) 50%, transparent 100%);
+  transform:skewX(-18deg);transition:left 0.75s ease;pointer-events:none;z-index:1;
+}
+.btn:hover::after,.btn-connect:hover::after{left:130%;}
+
+/* HARD GUARANTEE: the broadcast/send button can never get a white sweep, fill,
+   radial glow, or any full-button overlay animation, no matter what other rule
+   or class gets applied to it. Only .fly-icon-travel (the airplane icon) may move. */
+.btn-broadcast::after,
+.btn-broadcast::before{content:none!important;background:none!important;animation:none!important;}
+.btn-broadcast{background-size:100% 100%!important;}
+.btn-broadcast, .btn-broadcast:hover, .btn-broadcast:active,
+.btn-broadcast.is-sending, .btn-broadcast.is-sent{
+  background-position:0 0!important; /* no background-position animation allowed */
+}
+
+
+
+.btn .ripple{position:absolute;border-radius:50%;transform:scale(0);background:rgba(255,255,255,0.5);pointer-events:none;animation:rippleFx 0.7s var(--ease) forwards;z-index:2;}
+@keyframes rippleFx{to{transform:scale(2.6);opacity:0;}}
+
+/* lists */
+.list{display:flex;flex-direction:column;gap:9px;min-height:56px;width:100%;}
+.empty-msg{font-size:13px;color:var(--text-low);text-align:center;padding:30px 16px;line-height:1.9;width:100%;}
+.empty-msg svg{width:24px;height:24px;opacity:0.3;margin-bottom:10px;}
+.row-card{display:flex;align-items:center;gap:13px;border-radius:var(--r-md);padding:14px 16px;animation:slideUp 0.3s var(--ease);backdrop-filter:blur(20px);border:1px solid var(--border);background:linear-gradient(160deg, rgba(255,255,255,0.03), rgba(255,255,255,0.008));}
+@keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.row-card.warn{background:rgba(240,176,108,0.055);border-color:rgba(240,176,108,0.2);}
+.row-card.ok{background:rgba(111,224,166,0.045);border-color:rgba(111,224,166,0.16);}
+.row-icon{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(255,255,255,0.045);border:1px solid var(--border);}
+.row-icon svg{width:16px;height:16px;}
+.row-icon img{width:65%;height:65%;object-fit:contain;display:block;filter:none;}
+.row-icon.warn{background:var(--warn-dim);border-color:rgba(240,176,108,0.22);color:var(--warn);}
+.row-icon.ok{background:var(--success-dim);border-color:rgba(111,224,166,0.2);color:var(--success);}
+.row-icon.violet{background:var(--accent-dim);border-color:rgba(132,113,255,0.22);color:var(--accent-light);}
+.row-info{flex:1;min-width:0;}
+.row-name{font-size:13px;font-weight:600;letter-spacing:-0.01em;}
+.row-sub{font-size:11px;color:var(--text-low);margin-top:2px;}
+.row-btns{display:flex;gap:8px;flex-shrink:0;}
+.chip-accept{font-size:11.5px;font-weight:700;padding:7px 15px;border-radius:var(--r-pill);border:1px solid rgba(111,224,166,0.32);background:var(--success-dim);color:var(--success);cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:5px;}
+.chip-accept svg{width:13px;height:13px;}
+.chip-accept:hover{background:rgba(111,224,166,0.24);transform:translateY(-1px);}
+.chip-reject{font-size:11.5px;font-weight:600;padding:7px 15px;border-radius:var(--r-pill);border:1px solid var(--border);background:transparent;color:var(--text-low);cursor:pointer;transition:all 0.2s;}
+.chip-reject:hover{background:var(--danger-dim);border-color:rgba(242,139,139,0.32);color:var(--danger);}
+.pulse-indicator{width:7px;height:7px;border-radius:50%;background:var(--success);flex-shrink:0;box-shadow:0 0 7px var(--success);animation:dotpulse 2.6s ease-in-out infinite;}
+
+/* room code section */
+.room-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;}
+.room-toggle-left{display:flex;flex-direction:column;}
+.room-toggle-title{font-size:13.5px;font-weight:700;}
+.room-toggle-sub{font-size:11.5px;color:var(--text-low);margin-top:2px;}
+.text-toggle{background:none;border:none;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-mid);display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:var(--r-pill);transition:all 0.2s;}
+.text-toggle:hover{color:var(--text-hi);background:rgba(255,255,255,0.045);}
+.text-toggle svg.chev{width:12px;height:12px;transition:transform 0.3s var(--ease);}
+.text-toggle.open svg.chev{transform:rotate(90deg);}
+.expand{overflow:hidden;max-height:0;transition:max-height 0.4s var(--ease);}
+.expand.open{max-height:220px;}
+.room-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:20px;margin-top:18px;border-top:1px solid var(--border);}
+.room-code{font-family:'JetBrains Mono',monospace;font-size:40px;font-weight:700;letter-spacing:0.18em;color:var(--accent-light);text-shadow:0 0 24px rgba(132,113,255,0.35);}
+.room-code.loading{opacity:0.15;}
+.room-hint{font-size:11.5px;color:var(--text-low);margin-top:5px;}
+.room-btns{display:flex;gap:8px;}
+
+/* drop zone */
+.drop-zone{border:1.5px dashed var(--border-hi);border-radius:var(--r-lg);padding:40px 22px;text-align:center;cursor:pointer;transition:all 0.3s var(--ease);position:relative;overflow:hidden;background:rgba(132,113,255,0.025);}
+.drop-zone.locked{opacity:0.32;cursor:not-allowed;pointer-events:none;}
+.drop-zone:hover:not(.locked),.drop-zone.dragover{border-color:rgba(132,113,255,0.55);background:rgba(132,113,255,0.07);}
+.drop-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-icon{width:50px;height:50px;border-radius:14px;margin:0 auto 15px;background:rgba(132,113,255,0.07);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;}
+.drop-icon svg{width:20px;height:20px;color:var(--accent-light);}
+.drop-label{font-size:14px;font-weight:600;margin-bottom:5px;}
+.drop-sub{font-size:12px;color:var(--text-low);}
+
+/* file queue */
+.queue-bar{display:flex;align-items:center;justify-content:space-between;margin:18px 0 10px;}
+.queue-count{font-size:12.5px;color:var(--text-mid);font-weight:600;}
+.file-stack{display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;}
+.file-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-md);background:rgba(255,255,255,0.028);border:1px solid var(--border);transition:all 0.2s;}
+.file-row:hover{border-color:var(--border-hi);}
+.file-type{width:34px;height:34px;border-radius:10px;background:rgba(132,113,255,0.08);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--accent-light);}
+.file-type svg{width:15px;height:15px;}
+.file-meta{flex:1;min-width:0;}
+.file-name{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.file-size{font-size:10.5px;color:var(--text-low);margin-top:3px;}
+.file-remove{background:none;border:none;color:var(--text-floor);cursor:pointer;padding:5px;border-radius:7px;display:flex;transition:all 0.16s;}
+.file-remove svg{width:14px;height:14px;}
+.file-remove:hover{color:var(--danger);background:var(--danger-dim);}
+
+/* broadcast button — reskinned with Join-button glow/spin/swing-arrow language */
+.btn-broadcast{
+  width:100%;margin-top:18px;height:56px;cursor:pointer;
+  border-radius:var(--r-pill);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  transition:box-shadow 0.35s var(--ease),filter 0.2s ease,transform 0.3s var(--ease);
+  font-size:14.5px;font-weight:700;
+  isolation:isolate;
+  box-shadow:0 10px 30px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.42),
+    -6px 6px 0 -2px rgba(132,113,255,0.14),
+    -12px 12px 0 -4px rgba(132,113,255,0.09),
+    -18px 18px 4px -6px rgba(132,113,255,0.05);
+}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent){
+  transform:translateY(-2.5px);
+  box-shadow:0 16px 42px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.55),
+    -8px 8px 0 -2px rgba(132,113,255,0.18),
+    -16px 16px 0 -4px rgba(132,113,255,0.12),
+    -24px 24px 4px -6px rgba(132,113,255,0.07);
+}
+.btn-broadcast:active:not(:disabled){filter:brightness(0.96);transform:translateY(0);}
+.btn-broadcast:disabled{opacity:0.28;cursor:not-allowed;box-shadow:none;}
+.bcast-sub{display:block;font-size:11.5px;font-weight:500;opacity:0.65;margin-top:10px;text-align:center;color:var(--text-mid);}
+
+/* three states stack on top of each other; button box never resizes */
+.bcast-state{
+  position:absolute;inset:0;z-index:2;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  opacity:0;pointer-events:none;
+  transition:opacity 0.28s ease;
+}
+.bcast-state--default{opacity:1;pointer-events:auto;}
+.btn-broadcast.is-sending .bcast-state--default,
+.btn-broadcast.is-sent .bcast-state--default{position:absolute;opacity:0;pointer-events:none;}
+.btn-broadcast.is-sending .bcast-state--sending,
+.btn-broadcast.is-sent .bcast-state--sent{opacity:1;pointer-events:auto;}
+
+.bcast-state .fly-icon{position:relative;display:flex;align-items:center;justify-content:center;transform:scale(1.1);transition:transform 0.3s ease;}
+.bcast-state .fly-icon svg{overflow:visible;transition:transform 0.3s ease;}
+.bcast-state .fly-label{display:flex;align-items:center;justify-content:center;margin:0;}
+.bcast-state--sent .fly-label{display:none;}
+.btn-broadcast.is-sending .bcast-state--sent .fly-label,
+.btn-broadcast.is-sent .bcast-state--sent .fly-label{display:flex;}
+
+/* letters: charAppear-style entrance (ported from the Join-button label animation) */
+.bcast-state--default .fly-label span{display:inline-block;opacity:0;animation:bcast-charAppear 0.6s ease forwards calc(var(--i) * 0.03s);}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent) .bcast-state--default .fly-label span{
+  opacity:1;color:var(--accent-light);
+  animation:bcast-wave 0.5s ease forwards calc(var(--i) * 0.02s);
+}
+@keyframes bcast-wave{
+  30%{opacity:1;transform:translateY(4px);}
+  50%{opacity:1;transform:translateY(-3px);color:#fff;}
+  100%{opacity:1;transform:translateY(0);}
+}
+@keyframes bcast-charAppear{
+  0%{transform:translateY(50%);opacity:0;filter:blur(8px);}
+  50%{transform:translateY(-10%);opacity:1;filter:blur(0);}
+  100%{transform:translateY(0);opacity:1;}
+}
+
+/* icon: swinging arrow, ported from the Join-button .icon (two rotating bars) */
+.bcast-state--default .fly-icon svg{animation:bcast-land 0.5s ease forwards;}
+@keyframes bcast-land{
+  0%{transform:translateX(-40px) scale(1.6) rotate(-30deg);opacity:0;filter:blur(3px);}
+  100%{transform:translateX(0) scale(1) rotate(0);opacity:1;filter:blur(0);}
+}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent) .bcast-state--default .fly-icon svg{
+  animation:bcast-swing 0.9s ease-in-out infinite;
+  transform-origin:center;
+}
+@keyframes bcast-swing{
+  0%,100%{transform:translateX(0) rotate(0);}
+  50%{transform:translateX(3px) rotate(8deg);}
+}
+
+/* click -> sending: hide the default state immediately, travel icon takes over */
+.btn-broadcast.is-sending .bcast-state--default{position:absolute;opacity:0;pointer-events:none;}
+.bcast-state--default .fly-icon::before{content:none;}
+
+/* sent: checkmark pops in with a spring, label drops in staggered */
+.bcast-state--sent .fly-label span{opacity:0;animation:bcast-charAppear 0.6s ease forwards calc(var(--i) * 0.05s + 0.2s);}
+.bcast-state--sent .fly-icon svg{opacity:0;animation:bcast-appear 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards 0.1s;}
+@keyframes bcast-appear{
+  0%{opacity:0;transform:scale(0.3) rotate(-40deg);filter:blur(3px);}
+  60%{opacity:1;transform:scale(1.18);filter:blur(0);}
+  100%{opacity:1;transform:scale(1);}
+}
+
+/* sending state: icon travels left → right across the full button, contrail follows */
+.bcast-state--sending{pointer-events:none;}
+.btn-broadcast.is-sending .bcast-state--sending{opacity:1;pointer-events:none;}
+
+.fly-icon-travel{
+  position:absolute;
+  left:0; top:50%;
+  transform:translateY(-50%) rotate(45deg) scale(1.1);
+  display:flex;align-items:center;justify-content:center;
+  animation:icon-travel 0.8s cubic-bezier(0.7,-0.3,0.3,1.2) forwards;
+}
+.fly-icon-travel svg{
+  width:18px;height:18px;overflow:visible;
+  filter:drop-shadow(0 0 3px rgba(0,0,0,0.4));
+}
+.fly-icon-travel::before{
+  content:'';
+  position:absolute;
+  top:50%;left:-4px;
+  height:2px;width:0;
+  background:linear-gradient(to right, transparent, rgba(255,255,255,0.6));
+  transform:translateY(-50%) rotate(-45deg);
+  animation:icon-contrail 0.8s linear forwards;
+}
+@keyframes icon-travel{
+  0%  {left: -10px; opacity:1;}
+  80% {left: calc(100% + 10px); opacity:1;}
+  100%{left: calc(100% + 10px); opacity:0;}
+}
+@keyframes icon-contrail{
+  0%  {width:0;   opacity:1;}
+  10% {width:14px;}
+  70% {width:70px; opacity:0.6;}
+  100%{width:110px;opacity:0;}
+}
+
+/* state accents — colors and glow only, never size */
+.btn-broadcast.is-sending{box-shadow:inset 0 1px 0 rgba(255,255,255,0.35);}
+.btn-broadcast.is-sent{box-shadow:0 10px 30px rgba(111,224,166,0.4),inset 0 0 0 2px rgba(111,224,166,0.55);}
+.btn-broadcast.is-failed{animation:bcast-shake 0.4s ease;box-shadow:0 10px 30px rgba(242,139,139,0.4),inset 0 0 0 2px rgba(242,139,139,0.55);}
+@keyframes bcast-shake{0%,100%{box-shadow:0 10px 30px rgba(242,139,139,0.4),inset 0 0 0 2px rgba(242,139,139,0.55);}50%{box-shadow:0 10px 34px rgba(242,139,139,0.55),inset 0 0 0 2px rgba(242,139,139,0.7);}}
+
+/* outline: linear beam spin, ported from the Join-button .outline::before sweep */
+.fly-outline{position:absolute;border-radius:inherit;overflow:hidden;z-index:1;opacity:0;transition:opacity 0.4s ease;inset:0;pointer-events:none;}
+.fly-outline::before{
+  content:'';position:absolute;top:0;left:-80%;width:60%;height:100%;
+  background:linear-gradient(to right, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%);
+  transform:skewX(-15deg);
+  animation:bcast-sweep 2s ease-in-out infinite;animation-play-state:paused;
+}
+@keyframes bcast-sweep{0%{left:-80%;}60%,100%{left:130%;}}
+.btn-broadcast:hover:not(:disabled) .fly-outline{opacity:1;}
+/* broadcast button — reskinned with Join-button glow/spin/swing-arrow language */
+.btn-broadcast{
+  width:100%;margin-top:18px;height:56px;cursor:pointer;
+  border-radius:var(--r-pill);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  transition:box-shadow 0.35s var(--ease),filter 0.2s ease,transform 0.3s var(--ease);
+  font-size:14.5px;font-weight:700;
+  isolation:isolate;
+  box-shadow:0 10px 30px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.42),
+    -6px 6px 0 -2px rgba(132,113,255,0.14),
+    -12px 12px 0 -4px rgba(132,113,255,0.09),
+    -18px 18px 4px -6px rgba(132,113,255,0.05);
+}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent){
+  transform:translateY(-2.5px);
+  box-shadow:0 16px 42px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.55),
+    -8px 8px 0 -2px rgba(132,113,255,0.18),
+    -16px 16px 0 -4px rgba(132,113,255,0.12),
+    -24px 24px 4px -6px rgba(132,113,255,0.07);
+}
+.btn-broadcast:active:not(:disabled){filter:brightness(0.96);transform:translateY(0);}
+.btn-broadcast:disabled{opacity:0.28;cursor:not-allowed;box-shadow:none;}
+.bcast-sub{display:block;font-size:11.5px;font-weight:500;opacity:0.65;margin-top:10px;text-align:center;color:var(--text-mid);}
+
+.bcast-state{
+  position:absolute;inset:0;z-index:2;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  opacity:0;pointer-events:none;
+  transition:opacity 0.28s ease;
+}
+.bcast-state--default{opacity:1;pointer-events:auto;}
+.btn-broadcast.is-sending .bcast-state--default,
+.btn-broadcast.is-sent .bcast-state--default{position:absolute;opacity:0;pointer-events:none;}
+.btn-broadcast.is-sending .bcast-state--sending,
+.btn-broadcast.is-sent .bcast-state--sent{opacity:1;pointer-events:auto;}
+
+.bcast-state .fly-icon{position:relative;display:flex;align-items:center;justify-content:center;transform:scale(1.1);transition:transform 0.3s ease;}
+.bcast-state .fly-icon svg{overflow:visible;transition:transform 0.3s ease;}
+.bcast-state .fly-label{display:flex;align-items:center;justify-content:center;margin:0;}
+.bcast-state--sent .fly-label{display:none;}
+.btn-broadcast.is-sending .bcast-state--sent .fly-label,
+.btn-broadcast.is-sent .bcast-state--sent .fly-label{display:flex;}
+
+.bcast-state--default .fly-label span{display:inline-block;opacity:0;animation:bcast-charAppear 0.6s ease forwards calc(var(--i) * 0.03s);}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent) .bcast-state--default .fly-label span{
+  opacity:1;color:var(--accent-light);
+  animation:bcast-wave 0.5s ease forwards calc(var(--i) * 0.02s);
+}
+@keyframes bcast-wave{
+  30%{opacity:1;transform:translateY(4px);}
+  50%{opacity:1;transform:translateY(-3px);color:#fff;}
+  100%{opacity:1;transform:translateY(0);}
+}
+@keyframes bcast-charAppear{
+  0%{transform:translateY(50%);opacity:0;filter:blur(8px);}
+  50%{transform:translateY(-10%);opacity:1;filter:blur(0);}
+  100%{transform:translateY(0);opacity:1;}
+}
+
+.bcast-state--default .fly-icon svg{animation:bcast-land 0.5s ease forwards;}
+@keyframes bcast-land{
+  0%{transform:translateX(-40px) scale(1.6) rotate(-30deg);opacity:0;filter:blur(3px);}
+  100%{transform:translateX(0) scale(1) rotate(0);opacity:1;filter:blur(0);}
+}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent) .bcast-state--default .fly-icon svg{
+  animation:bcast-swing 0.9s ease-in-out infinite;
+  transform-origin:center;
+}
+@keyframes bcast-swing{
+  0%,100%{transform:translateX(0) rotate(0);}
+  50%{transform:translateX(3px) rotate(8deg);}
+}
+
+.btn-broadcast.is-sending .bcast-state--default{position:absolute;opacity:0;pointer-events:none;}
+.bcast-state--default .fly-icon::before{content:none;}
+
+.bcast-state--sent .fly-label span{opacity:0;animation:bcast-charAppear 0.6s ease forwards calc(var(--i) * 0.05s + 0.2s);}
+.bcast-state--sent .fly-icon svg{opacity:0;animation:bcast-appear 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards 0.1s;}
+@keyframes bcast-appear{
+  0%{opacity:0;transform:scale(0.3) rotate(-40deg);filter:blur(3px);}
+  60%{opacity:1;transform:scale(1.18);filter:blur(0);}
+  100%{opacity:1;transform:scale(1);}
+}
+
+.bcast-state--sending{pointer-events:none;}
+.btn-broadcast.is-sending .bcast-state--sending{opacity:1;pointer-events:none;}
+
+.fly-icon-travel{
+  position:absolute;
+  left:0; top:50%;
+  transform:translateY(-50%) rotate(45deg) scale(1.1);
+  display:flex;align-items:center;justify-content:center;
+  animation:icon-travel 0.8s cubic-bezier(0.7,-0.3,0.3,1.2) forwards;
+}
+.fly-icon-travel svg{
+  width:18px;height:18px;overflow:visible;
+  filter:drop-shadow(0 0 3px rgba(0,0,0,0.4));
+}
+.fly-icon-travel::before{
+  content:'';
+  position:absolute;
+  top:50%;left:-4px;
+  height:2px;width:0;
+  background:linear-gradient(to right, transparent, rgba(255,255,255,0.6));
+  transform:translateY(-50%) rotate(-45deg);
+  animation:icon-contrail 0.8s linear forwards;
+}
+@keyframes icon-travel{
+  0%  {left: -10px; opacity:1;}
+  80% {left: calc(100% + 10px); opacity:1;}
+  100%{left: calc(100% + 10px); opacity:0;}
+}
+@keyframes icon-contrail{
+  0%  {width:0;   opacity:1;}
+  10% {width:14px;}
+  70% {width:70px; opacity:0.6;}
+  100%{width:110px;opacity:0;}
+}
+
+.btn-broadcast.is-sending{box-shadow:inset 0 1px 0 rgba(255,255,255,0.35);}
+.btn-broadcast.is-sent{box-shadow:0 10px 30px rgba(111,224,166,0.4),inset 0 0 0 2px rgba(111,224,166,0.55);}
+.btn-broadcast.is-failed{animation:bcast-shake 0.4s ease;box-shadow:0 10px 30px rgba(242,139,139,0.4),inset 0 0 0 2px rgba(242,139,139,0.55);}
+@keyframes bcast-shake{0%,100%{box-shadow:0 10px 30px rgba(242,139,139,0.4),inset 0 0 0 2px rgba(242,139,139,0.55);}50%{box-shadow:0 10px 34px rgba(242,139,139,0.55),inset 0 0 0 2px rgba(242,139,139,0.7);}}
+
+.fly-outline{position:absolute;border-radius:inherit;overflow:hidden;z-index:1;opacity:0;transition:opacity 0.4s ease;inset:0;pointer-events:none;}
+.fly-outline::before{
+  content:'';position:absolute;top:0;left:-80%;width:60%;height:100%;
+  background:linear-gradient(to right, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%);
+  transform:skewX(-15deg);
+  animation:bcast-sweep 2s ease-in-out infinite;animation-play-state:paused;
+}
+@keyframes bcast-sweep{0%{left:-80%;}60%,100%{left:130%;}}
+.btn-broadcast:hover:not(:disabled) .fly-outline{opacity:1;}
+/* broadcast button — reskinned with Join-button glow/spin/swing-arrow language */
+.btn-broadcast{
+  width:100%;margin-top:18px;height:56px;cursor:pointer;
+  border-radius:var(--r-pill);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  transition:box-shadow 0.35s var(--ease),filter 0.2s ease,transform 0.3s var(--ease);
+  font-size:14.5px;font-weight:700;
+  isolation:isolate;
+  box-shadow:0 10px 30px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.42),
+    -6px 6px 0 -2px rgba(132,113,255,0.14),
+    -12px 12px 0 -4px rgba(132,113,255,0.09),
+    -18px 18px 4px -6px rgba(132,113,255,0.05);
+}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent){
+  transform:translateY(-2.5px);
+  box-shadow:0 16px 42px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,0.55),
+    -8px 8px 0 -2px rgba(132,113,255,0.18),
+    -16px 16px 0 -4px rgba(132,113,255,0.12),
+    -24px 24px 4px -6px rgba(132,113,255,0.07);
+}
+.btn-broadcast:active:not(:disabled){filter:brightness(0.96);transform:translateY(0);}
+.btn-broadcast:disabled{opacity:0.28;cursor:not-allowed;box-shadow:none;}
+.bcast-sub{display:block;font-size:11.5px;font-weight:500;opacity:0.65;margin-top:10px;text-align:center;color:var(--text-mid);}
+
+.bcast-state{
+  position:absolute;inset:0;z-index:2;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  opacity:0;pointer-events:none;
+  transition:opacity 0.28s ease;
+}
+.bcast-state--default{opacity:1;pointer-events:auto;}
+.btn-broadcast.is-sending .bcast-state--default,
+.btn-broadcast.is-sent .bcast-state--default{position:absolute;opacity:0;pointer-events:none;}
+.btn-broadcast.is-sending .bcast-state--sending,
+.btn-broadcast.is-sent .bcast-state--sent{opacity:1;pointer-events:auto;}
+
+.bcast-state .fly-icon{position:relative;display:flex;align-items:center;justify-content:center;transform:scale(1.1);transition:transform 0.3s ease;}
+.bcast-state .fly-icon svg{overflow:visible;transition:transform 0.3s ease;}
+.bcast-state .fly-label{display:flex;align-items:center;justify-content:center;margin:0;}
+.bcast-state--sent .fly-label{display:none;}
+.btn-broadcast.is-sending .bcast-state--sent .fly-label,
+.btn-broadcast.is-sent .bcast-state--sent .fly-label{display:flex;}
+
+.bcast-state--default .fly-label span{display:inline-block;opacity:0;animation:bcast-charAppear 0.6s ease forwards calc(var(--i) * 0.03s);}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent) .bcast-state--default .fly-label span{
+  opacity:1;color:var(--accent-light);
+  animation:bcast-wave 0.5s ease forwards calc(var(--i) * 0.02s);
+}
+@keyframes bcast-wave{
+  30%{opacity:1;transform:translateY(4px);}
+  50%{opacity:1;transform:translateY(-3px);color:#fff;}
+  100%{opacity:1;transform:translateY(0);}
+}
+@keyframes bcast-charAppear{
+  0%{transform:translateY(50%);opacity:0;filter:blur(8px);}
+  50%{transform:translateY(-10%);opacity:1;filter:blur(0);}
+  100%{transform:translateY(0);opacity:1;}
+}
+
+.bcast-state--default .fly-icon svg{animation:bcast-land 0.5s ease forwards;}
+@keyframes bcast-land{
+  0%{transform:translateX(-40px) scale(1.6) rotate(-30deg);opacity:0;filter:blur(3px);}
+  100%{transform:translateX(0) scale(1) rotate(0);opacity:1;filter:blur(0);}
+}
+.btn-broadcast:hover:not(:disabled):not(.is-sending):not(.is-sent) .bcast-state--default .fly-icon svg{
+  animation:bcast-swing 0.9s ease-in-out infinite;
+  transform-origin:center;
+}
+@keyframes bcast-swing{
+  0%,100%{transform:translateX(0) rotate(0);}
+  50%{transform:translateX(3px) rotate(8deg);}
+}
+
+.btn-broadcast.is-sending .bcast-state--default{position:absolute;opacity:0;pointer-events:none;}
+.bcast-state--default .fly-icon::before{content:none;}
+
+.bcast-state--sent .fly-label span{opacity:0;animation:bcast-charAppear 0.6s ease forwards calc(var(--i) * 0.05s + 0.2s);}
+.bcast-state--sent .fly-icon svg{opacity:0;animation:bcast-appear 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards 0.1s;}
+@keyframes bcast-appear{
+  0%{opacity:0;transform:scale(0.3) rotate(-40deg);filter:blur(3px);}
+  60%{opacity:1;transform:scale(1.18);filter:blur(0);}
+  100%{opacity:1;transform:scale(1);}
+}
+
+.bcast-state--sending{pointer-events:none;}
+.btn-broadcast.is-sending .bcast-state--sending{opacity:1;pointer-events:none;}
+
+.fly-icon-travel{
+  position:absolute;
+  left:0; top:50%;
+  transform:translateY(-50%) rotate(45deg) scale(1.1);
+  display:flex;align-items:center;justify-content:center;
+  animation:icon-travel 0.8s cubic-bezier(0.7,-0.3,0.3,1.2) forwards;
+}
+.fly-icon-travel svg{
+  width:18px;height:18px;overflow:visible;
+  filter:drop-shadow(0 0 3px rgba(0,0,0,0.4));
+}
+.fly-icon-travel::before{
+  content:'';
+  position:absolute;
+  top:50%;left:-4px;
+  height:2px;width:0;
+  background:linear-gradient(to right, transparent, rgba(255,255,255,0.6));
+  transform:translateY(-50%) rotate(-45deg);
+  animation:icon-contrail 0.8s linear forwards;
+}
+@keyframes icon-travel{
+  0%  {left: -10px; opacity:1;}
+  80% {left: calc(100% + 10px); opacity:1;}
+  100%{left: calc(100% + 10px); opacity:0;}
+}
+@keyframes icon-contrail{
+  0%  {width:0;   opacity:1;}
+  10% {width:14px;}
+  70% {width:70px; opacity:0.6;}
+  100%{width:110px;opacity:0;}
+}
+
+.btn-broadcast.is-sending{box-shadow:inset 0 1px 0 rgba(255,255,255,0.35);}
+.btn-broadcast.is-sent{box-shadow:0 10px 30px rgba(111,224,166,0.4),inset 0 0 0 2px rgba(111,224,166,0.55);}
+.btn-broadcast.is-failed{animation:bcast-shake 0.4s ease;box-shadow:0 10px 30px rgba(242,139,139,0.4),inset 0 0 0 2px rgba(242,139,139,0.55);}
+@keyframes bcast-shake{0%,100%{box-shadow:0 10px 30px rgba(242,139,139,0.4),inset 0 0 0 2px rgba(242,139,139,0.55);}50%{box-shadow:0 10px 34px rgba(242,139,139,0.55),inset 0 0 0 2px rgba(242,139,139,0.7);}}
+
+.fly-outline{position:absolute;border-radius:inherit;overflow:hidden;z-index:1;opacity:0;transition:opacity 0.4s ease;inset:0;pointer-events:none;}
+.fly-outline::before{
+  content:'';position:absolute;top:0;left:-80%;width:60%;height:100%;
+  background:linear-gradient(to right, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%);
+  transform:skewX(-15deg);
+  animation:bcast-sweep 2s ease-in-out infinite;animation-play-state:paused;
+}
+@keyframes bcast-sweep{0%{left:-80%;}60%,100%{left:130%;}}
+.btn-broadcast:hover:not(:disabled) .fly-outline{opacity:1;}
+.btn-broadcast:hover:not(:disabled) .fly-outline::before,.btn-connect:hover:not(:disabled) .fly-outline::before{animation-play-state:running;}
+
+/* ============================================================
+   RECEIVER LOADER — original-colored hamster wheel
+   (decorative status indicator ABOVE the button — not inside it)
+   ============================================================ */
+.receiver-loader-wrap{
+  width:76px;height:76px;margin:0 auto 24px;
+  position:relative;display:flex;align-items:center;justify-content:center;
+  transition:opacity 0.25s ease,filter 0.25s ease;
+}
+.receiver-loader-wrap.state-connected{opacity:0;pointer-events:none;}
+.receiver-loader-wrap.state-connecting .wheel-and-hamster{
+  filter:drop-shadow(0 0 10px rgba(0,0,0,0.35));
+}
+.receiver-loader-wrap.state-receiving .wheel-and-hamster{--dur:1.43s;}
+.receiver-loader-wrap.state-finished .wheel-and-hamster,
+.receiver-loader-wrap.state-error    .wheel-and-hamster{display:none;}
+.receiver-loader-state-icon{display:none;}
+.receiver-loader-wrap.state-finished .receiver-loader-state-icon,
+.receiver-loader-wrap.state-error    .receiver-loader-state-icon{
+  display:flex;align-items:center;justify-content:center;
+  width:76px;height:76px;border-radius:50%;
+  animation:rl-icon-appear 0.4s var(--ease-spring) both;
+}
+.receiver-loader-wrap.state-finished .receiver-loader-state-icon{
+  background:rgba(111,224,166,0.12);border:1px solid rgba(111,224,166,0.3);color:#6fe0a6;
+}
+.receiver-loader-wrap.state-error .receiver-loader-state-icon{
+  background:rgba(242,139,139,0.10);border:1px solid rgba(242,139,139,0.28);color:#f28b8b;
+}
+.receiver-loader-state-icon svg{width:28px;height:28px;}
+@keyframes rl-icon-appear{
+  from{opacity:0;transform:scale(0.5) rotate(-20deg);}
+  to{opacity:1;transform:scale(1) rotate(0);}
+}
+
+/* hamster wheel — scaled to 76px via font-size, ORIGINAL colors restored */
+.wheel-and-hamster{
+  --dur:1s;
+  position:relative;width:76px;height:76px;font-size:6.33px;
+  filter:drop-shadow(0 0 6px rgba(0,0,0,0.25));
+  transition:filter 0.3s ease;
+}
+.wheel,.hamster,.hamster div,.spoke{position:absolute;}
+.wheel,.spoke{border-radius:50%;top:0;left:0;width:100%;height:100%;}
+.wheel{
+  background:radial-gradient(100% 100% at center,hsla(0,0%,60%,0) 47.8%,hsl(0,0%,60%) 48%);
+  z-index:2;
+}
+.spoke{
+  animation:spoke var(--dur) linear infinite;
+  background:
+    radial-gradient(100% 100% at center,hsl(0,0%,60%) 4.8%,hsla(0,0%,60%,0) 5%),
+    linear-gradient(hsla(0,0%,55%,0) 46.9%,hsl(0,0%,65%) 47% 52.9%,hsla(0,0%,65%,0) 53%)
+    50% 50% / 99% 99% no-repeat;
+}
+.hamster{
+  animation:hamster var(--dur) ease-in-out infinite;
+  top:50%;left:calc(50% - 3.5em);width:7em;height:3.75em;
+  transform:rotate(4deg) translate(-0.8em,1.85em);
+  transform-origin:50% 0;z-index:1;
+}
+.hamster__head{
+  animation:hamsterHead var(--dur) ease-in-out infinite;
+  background:hsl(30,90%,55%);
+  border-radius:70% 30% 0 100% / 40% 25% 25% 60%;
+  box-shadow:0 -0.25em 0 hsl(30,90%,80%) inset,0.75em -1.55em 0 hsl(30,90%,90%) inset;
+  top:0;left:-2em;width:2.75em;height:2.5em;transform-origin:100% 50%;
+}
+.hamster__ear{
+  animation:hamsterEar var(--dur) ease-in-out infinite;
+  background:hsl(0,90%,85%);border-radius:50%;
+  box-shadow:-0.25em 0 hsl(30,90%,55%) inset;
+  top:-0.25em;right:-0.25em;width:0.75em;height:0.75em;transform-origin:50% 75%;
+}
+.hamster__eye{
+  animation:hamsterEye var(--dur) linear infinite;
+  background-color:hsl(0,0%,0%);border-radius:50%;
+  top:0.375em;left:1.25em;width:0.5em;height:0.5em;
+}
+.hamster__nose{
+  background:hsl(0,90%,75%);border-radius:35% 65% 85% 15% / 70% 50% 50% 30%;
+  top:0.75em;left:0;width:0.2em;height:0.25em;
+}
+.hamster__body{
+  animation:hamsterBody var(--dur) ease-in-out infinite;
+  background:hsl(30,90%,90%);border-radius:50% 30% 50% 30% / 15% 60% 40% 40%;
+  box-shadow:0.1em 0.75em 0 hsl(30,90%,55%) inset,0.15em -0.5em 0 hsl(30,90%,80%) inset;
+  top:0.25em;left:2em;width:4.5em;height:3em;
+  transform-origin:17% 50%;transform-style:preserve-3d;
+}
+.hamster__limb--fr,.hamster__limb--fl{
+  clip-path:polygon(0 0,100% 0,70% 80%,60% 100%,0% 100%,40% 80%);
+  top:2em;left:0.5em;width:1em;height:1.5em;transform-origin:50% 0;
+}
+.hamster__limb--fr{
+  animation:hamsterFRLimb var(--dur) linear infinite;
+  background:linear-gradient(hsl(30,90%,80%) 80%,hsl(0,90%,75%) 80%);
+  transform:rotate(15deg) translateZ(-1px);
+}
+.hamster__limb--fl{
+  animation:hamsterFLLimb var(--dur) linear infinite;
+  background:linear-gradient(hsl(30,90%,90%) 80%,hsl(0,90%,85%) 80%);
+  transform:rotate(15deg);
+}
+.hamster__limb--br,.hamster__limb--bl{
+  border-radius:0.75em 0.75em 0 0;
+  clip-path:polygon(0 0,100% 0,100% 30%,70% 90%,70% 100%,30% 100%,40% 90%,0% 30%);
+  top:1em;left:2.8em;width:1.5em;height:2.5em;transform-origin:50% 30%;
+}
+.hamster__limb--br{
+  animation:hamsterBRLimb var(--dur) linear infinite;
+  background:linear-gradient(hsl(30,90%,80%) 90%,hsl(0,90%,75%) 90%);
+  transform:rotate(-25deg) translateZ(-1px);
+}
+.hamster__limb--bl{
+  animation:hamsterBLLimb var(--dur) linear infinite;
+  background:linear-gradient(hsl(30,90%,90%) 90%,hsl(0,90%,85%) 90%);
+  transform:rotate(-25deg);
+}
+.hamster__tail{
+  animation:hamsterTail var(--dur) linear infinite;
+  background:hsl(0,90%,85%);border-radius:0.25em 50% 50% 0.25em;
+  box-shadow:0 -0.2em 0 hsl(0,90%,75%) inset;
+  top:1.5em;right:-0.5em;width:1em;height:0.5em;
+  transform:rotate(30deg) translateZ(-1px);transform-origin:0.25em 0.25em;
+}
+/* keyframes */
+@keyframes hamster{
+  from,to{transform:rotate(4deg) translate(-0.8em,1.85em);}
+  50%{transform:rotate(0) translate(-0.8em,1.85em);}
+}
+@keyframes hamsterHead{
+  from,25%,50%,75%,to{transform:rotate(0);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(8deg);}
+}
+@keyframes hamsterEye{from,90%,to{transform:scaleY(1);}95%{transform:scaleY(0);}}
+@keyframes hamsterEar{
+  from,25%,50%,75%,to{transform:rotate(0);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(12deg);}
+}
+@keyframes hamsterBody{
+  from,25%,50%,75%,to{transform:rotate(0);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(-2deg);}
+}
+@keyframes hamsterFRLimb{
+  from,25%,50%,75%,to{transform:rotate(50deg) translateZ(-1px);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(-30deg) translateZ(-1px);}
+}
+@keyframes hamsterFLLimb{
+  from,25%,50%,75%,to{transform:rotate(-30deg);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(50deg);}
+}
+@keyframes hamsterBRLimb{
+  from,25%,50%,75%,to{transform:rotate(-60deg) translateZ(-1px);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(20deg) translateZ(-1px);}
+}
+@keyframes hamsterBLLimb{
+  from,25%,50%,75%,to{transform:rotate(20deg);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(-60deg);}
+}
+@keyframes hamsterTail{
+  from,25%,50%,75%,to{transform:rotate(30deg) translateZ(-1px);}
+  12.5%,37.5%,62.5%,87.5%{transform:rotate(10deg) translateZ(-1px);}
+}
+@keyframes spoke{from{transform:rotate(0);}to{transform:rotate(-1turn);}}
+@media(prefers-reduced-motion:reduce){
+  .wheel-and-hamster,.wheel-and-hamster *,
+  .wheel-and-hamster *::before,.wheel-and-hamster *::after{
+    animation-duration:0.001ms!important;animation-iteration-count:1!important;
+  }
+}
+
+/* receive hero */
+.connect-hero{width:100%;text-align:center;padding:8px 8px 4px;}
+.hero-title{font-size:23px;font-weight:700;letter-spacing:-0.02em;margin-bottom:10px;}
+.hero-sub{font-size:13.5px;color:var(--text-mid);line-height:1.8;margin-bottom:28px;max-width:360px;margin-left:auto;margin-right:auto;}
+/* .btn-connect now reuses 100% of .btn-broadcast's sizing, layout, hover/active
+   states, background, and animation system (bcast-state / fly-icon-travel /
+   icon-travel / icon-contrail). No separate keyframes, no separate JS timing —
+   see setFlyButtonState() in the script, used by both buttons. */
+.btn-connect:disabled{opacity:0.55;}
+
+/* status banners */
+.status-banner{width:100%;border-radius:var(--r-md);padding:15px 18px;display:none;border:1px solid;align-items:center;gap:13px;animation:slideUp 0.3s var(--ease);backdrop-filter:blur(20px);}
+.status-banner.pending{background:rgba(240,176,108,0.055);border-color:rgba(240,176,108,0.2);}
+.status-banner.connected{background:rgba(111,224,166,0.055);border-color:rgba(111,224,166,0.2);}
+.status-banner.rejected{background:rgba(242,139,139,0.055);border-color:rgba(242,139,139,0.2);}
+.banner-icon{flex-shrink:0;width:32px;height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;}
+.banner-icon svg{width:15px;height:15px;}
+.status-banner.pending .banner-icon{background:var(--warn-dim);color:var(--warn);}
+.status-banner.connected .banner-icon{background:var(--success-dim);color:var(--success);}
+.status-banner.rejected .banner-icon{background:var(--danger-dim);color:var(--danger);}
+.banner-title{font-size:13px;font-weight:700;}
+.status-banner.pending .banner-title{color:var(--warn);}
+.status-banner.connected .banner-title{color:var(--success);}
+.status-banner.rejected .banner-title{color:var(--danger);}
+.banner-desc{font-size:11.5px;color:var(--text-mid);margin-top:2px;}
+
+/* manual code entry */
+.manual-inner{display:flex;gap:8px;align-items:center;padding-top:16px;}
+.room-input{flex:1;background:rgba(132,113,255,0.06);border:1px solid var(--border);color:var(--text-hi);padding:14px 16px;border-radius:var(--r-md);font-family:'JetBrains Mono',monospace;font-size:21px;font-weight:700;letter-spacing:0.24em;text-align:center;outline:none;transition:all 0.3s var(--ease);}
+.room-input::placeholder{color:var(--text-floor);font-size:13px;letter-spacing:0.06em;font-family:'Inter',sans-serif;font-weight:500;}
+.room-input:focus{border-color:rgba(132,113,255,0.6);background:rgba(132,113,255,0.1);box-shadow:0 0 0 5px rgba(132,113,255,0.16), 0 0 30px -8px var(--accent-glow);}
+.manual-hint{font-size:11.5px;color:var(--text-low);margin-top:8px;}
+
+/* transfer row */
+.transfer-row{display:flex;align-items:center;gap:14px;padding:15px 16px;border-radius:var(--r-md);background:rgba(255,255,255,0.022);border:1px solid var(--border);margin-bottom:9px;flex-wrap:wrap;}
+.transfer-icon{width:40px;height:40px;border-radius:12px;background:rgba(132,113,255,0.09);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--accent-light);}
+.transfer-icon svg{width:17px;height:17px;}
+.transfer-meta{flex:1;min-width:150px;}
+.transfer-name{font-size:12.5px;font-weight:700;}
+.transfer-sub{font-size:11px;color:var(--text-low);margin-top:2px;}
+.transfer-sub .to{color:var(--accent-light);font-weight:600;}
+.transfer-progress{flex:2;min-width:160px;display:flex;flex-direction:column;gap:6px;}
+.transfer-bytes{display:flex;justify-content:space-between;font-size:11px;color:var(--text-low);}
+
+/* log */
+.log-label-row{font-size:11px;font-weight:700;color:var(--accent-light);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;}
+.log-box{background:rgba(0,0,0,0.4);border:1px solid var(--border);border-radius:var(--r-md);padding:13px 16px;height:130px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:10.5px;}
+.log-line{display:block;padding:2px 0;line-height:1.75;}
+.log-ts{color:var(--text-floor);margin-right:9px;}
+.log-ok{color:var(--accent-light);}
+.log-err{color:var(--text-hi);}
+.log-info{color:var(--text-low);}
+
+/* settings */
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid var(--border);}
+.settings-row:last-child{border-bottom:none;}
+.settings-row.column{flex-direction:column;align-items:stretch;}
+.settings-label{font-size:13.5px;font-weight:600;}
+.settings-desc{font-size:12px;color:var(--text-low);margin-top:3px;max-width:400px;}
+
+/* theme color picker */
+.theme-swatches{display:flex;flex-wrap:wrap;gap:16px;margin-top:18px;}
+.lang-select-wrap{position:relative;margin-top:16px;width:100%;max-width:320px;}
+.lang-select{appearance:none;-webkit-appearance:none;-moz-appearance:none;width:100%;padding:12px 40px 12px 14px;border-radius:var(--r-md);background:rgba(255,255,255,0.03);border:1px solid var(--border);color:var(--text-hi);font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:border-color 0.2s,background 0.2s;}
+.lang-select:hover{border-color:var(--border-hi);background:rgba(255,255,255,0.05);}
+.lang-select:focus-visible{outline:2px solid var(--accent-light);outline-offset:2px;}
+.lang-select option{background:#0c0a14;color:var(--text-hi);}
+.lang-select-wrap::after{content:'';position:absolute;right:14px;top:50%;width:9px;height:9px;border-right:1.6px solid var(--text-mid);border-bottom:1.6px solid var(--text-mid);transform:translateY(-70%) rotate(45deg);pointer-events:none;}
+@media(max-width:640px){.lang-select-wrap{max-width:100%;}}
+.theme-swatch{position:relative;width:44px;height:44px;border-radius:50%;cursor:pointer;border:2px solid transparent;display:flex;align-items:center;justify-content:center;transition:transform 0.3s var(--ease-spring),border-color 0.25s,box-shadow 0.3s;background:var(--sw-color);flex-shrink:0;}
+.theme-swatch::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:1px solid var(--border);opacity:0;transition:opacity 0.25s;}
+.theme-swatch:hover{transform:translateY(-3px) scale(1.06);}
+.theme-swatch .swatch-check{opacity:0;transform:scale(0.4) rotate(-30deg);transition:opacity 0.3s var(--ease-spring),transform 0.3s var(--ease-spring);color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.5));}
+.theme-swatch .swatch-check svg{width:18px;height:18px;}
+.theme-swatch.selected{border-color:#fff;box-shadow:0 0 0 4px var(--sw-glow),0 6px 18px -4px var(--sw-glow);transform:scale(1.08);}
+.theme-swatch.selected .swatch-check{opacity:1;transform:scale(1) rotate(0);}
+.theme-swatch.selected::after{opacity:1;}
+.theme-swatch-label{font-size:10px;color:var(--text-low);text-align:center;margin-top:7px;font-weight:500;}
+.theme-swatch-item{display:flex;flex-direction:column;align-items:center;}
+
+/* modal */
+.modal-overlay{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:rgba(5,5,8,0.8);backdrop-filter:blur(30px);padding:20px;animation:fadeIn 0.26s var(--ease);}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-sheet{background:linear-gradient(160deg,rgba(22,19,30,0.94),rgba(9,8,14,0.92));border:1px solid var(--border-hi);border-radius:var(--r-xl);padding:30px;max-width:365px;width:100%;box-shadow:0 55px 130px rgba(0,0,0,0.8),0 0 80px -20px var(--accent-glow);animation:modalIn 0.4s var(--ease-spring);backdrop-filter:blur(48px) saturate(1.5);}
+@keyframes modalIn{from{opacity:0;transform:scale(0.94) translateY(12px)}to{opacity:1;transform:none}}
+.modal-eyebrow{font-size:10.5px;font-weight:700;letter-spacing:0.12em;color:var(--accent-light);text-transform:uppercase;margin-bottom:14px;}
+.modal-title{font-size:20px;font-weight:700;letter-spacing:-0.02em;margin-bottom:5px;}
+.modal-sub{font-size:12.5px;color:var(--text-mid);margin-bottom:20px;}
+.modal-files{display:flex;flex-direction:column;gap:8px;margin-bottom:22px;max-height:220px;overflow-y:auto;}
+.modal-file-row{display:flex;align-items:center;gap:12px;padding:11px 13px;background:rgba(255,255,255,0.028);border:1px solid var(--border);border-radius:var(--r-md);}
+.modal-file-icon{flex-shrink:0;width:30px;height:30px;border-radius:9px;background:rgba(132,113,255,0.08);display:flex;align-items:center;justify-content:center;color:var(--accent-light);}
+.modal-file-icon svg{width:14px;height:14px;}
+.modal-file-name{font-size:12.5px;font-weight:600;}
+.modal-file-size{font-size:10.5px;color:var(--text-low);margin-top:2px;}
+.modal-actions{display:flex;gap:9px;}
+.modal-btn{flex:1;padding:13px;border-radius:var(--r-pill);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.22s;border:1px solid;display:flex;align-items:center;justify-content:center;gap:7px;position:relative;overflow:hidden;}
+.modal-btn svg{width:14px;height:14px;}
+.modal-btn.accept{background:var(--success-dim);border-color:rgba(111,224,166,0.3);color:var(--success);}
+.modal-btn.accept:hover{background:rgba(111,224,166,0.24);transform:translateY(-1px);}
+.modal-btn.decline{background:transparent;border-color:var(--border);color:var(--text-mid);}
+.modal-btn.decline:hover{background:var(--danger-dim);border-color:rgba(242,139,139,0.3);color:var(--danger);}
+.modal-btn.close{background:transparent;border-color:var(--border);color:var(--text-mid);max-width:96px;margin:0 auto;}
+.modal-btn.close:hover{border-color:var(--border-hi);color:var(--text-hi);}
+
+/* footer */
+.app-footer{width:100%;margin-top:20px;padding-top:22px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 20px;text-align:center;}
+.footer-copy{font-size:11.5px;color:var(--text-low);}
+.footer-copy a{color:var(--text-mid);text-decoration:none;transition:color 0.2s;}
+.footer-copy a:hover{color:var(--accent-light);}
+
+@media (max-width:640px){
+  #roleScreen{padding-top:calc(28px + env(safe-area-inset-top,0px));padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));justify-content:flex-start;}
+  .main-col{padding:14px 14px 90px;}
+  .room-code{font-size:32px;}
+  .row-btns{flex-direction:column;}
+  .card{padding:22px;}
+
+  /* Header: shrink spacing/icon size rather than hiding anything */
+  .topnav-wrap{top:10px;padding:0 8px;}
+  .topnav{gap:2px;padding:5px;max-width:100%;}
+  .tn-brand{padding:5px 8px 5px 6px;gap:6px;}
+  .tn-brand .mark{width:22px;height:22px;}
+  .tn-brand .mark svg{width:11px;height:11px;}
+  .tn-brand .word{font-size:12px;}
+  .tn-item{padding:8px 10px;gap:5px;}
+  .tn-item svg{width:13px;height:13px;}
+  .tn-item span.label{display:none;}
+  .tn-badge{font-size:9px;padding:1px 5px;}
+  .tn-status{padding:8px 10px 8px 9px;margin-left:0;}
+  .tn-status span{display:none;}
+  .tn-swap{width:30px;height:30px;margin-left:0;}
+  .tn-swap svg{width:13px;height:13px;}
+  .tn-divider{margin:0 1px;}
+}
+@media (max-width:400px){
+  .topnav{gap:1px;padding:4px;}
+  .tn-brand{padding:4px 6px 4px 4px;}
+  .tn-item{padding:7px 8px;}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:0.001ms!important;animation-iteration-count:1!important;transition-duration:0.001ms!important;}
+}
+</style>
+<meta name="description" content="NaraDrop: transfer files and share live text across connected devices.">
+</head>
+<body>
+<div id="sceneWrap" aria-hidden="true">
+  <div class="bg-base"></div>
+  <div class="bg-glow-a"></div>
+  <div class="bg-glow-b"></div>
+  <div class="grain-vig"></div>
+</div>
+
+<div class="toast-stack" id="toastContainer"></div>
+
+<!-- ROLE SCREEN -->
+<div id="roleScreen">
+  <div class="brand"><div class="mark"><div class="spinner"><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div class="word">NaraDrop</div></div>
+  <div class="role-eyebrow" data-i18n="roleScreen.eyebrow">Direct · Encrypted · Peer to peer</div>
+  <h1 class="role-head"><span data-i18n="roleScreen.headingLine1">Share files,</span><br><em data-i18n="roleScreen.headingLine2">instantly.</em></h1>
+  <p class="role-sub" data-i18n="roleScreen.subtitle">A private connection between two devices. No cloud storage, no upload limits, no waiting.</p>
+  <div class="role-cards">
+    <div class="role-card" onclick="chooseRole('admin')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')chooseRole('admin')">
+      <div class="role-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg></div>
+      <div class="role-name" data-i18n="roleScreen.sendCardTitle">Send files</div>
+      <div class="role-desc" data-i18n="roleScreen.sendCardDesc">Open a session and broadcast files to anyone who joins.</div>
+    </div>
+    <div class="role-card" onclick="chooseRole('user')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')chooseRole('user')">
+      <div class="role-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M22 12h-6l-2 3h-4l-2-3H2" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M5.5 5 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7a2 2 0 0 0-1.8-1H7.3a2 2 0 0 0-1.8 1z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg></div>
+      <div class="role-name" data-i18n="roleScreen.receiveCardTitle">Receive files</div>
+      <div class="role-desc" data-i18n="roleScreen.receiveCardDesc">Join a session and receive files the moment they arrive.</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell">
+  <div class="topnav-wrap">
+    <nav class="topnav" id="sidebar">
+      <div class="tn-brand"><div class="mark"><div class="spinner"><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div class="word">NaraDrop</div></div>
+      <div class="tn-divider"></div>
+      <div class="tn-item active" data-view="overview" onclick="switchView('overview')"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/></svg><span class="label" data-i18n="nav.overview">Overview</span></div>
+      <div class="tn-item" data-view="connected" onclick="switchView('connected')"><svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.75"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg><span class="label" data-i18n="nav.peers">Peers</span><span class="tn-badge" id="navConnectedBadge">0</span></div>
+      <div class="tn-item" data-view="transfers" onclick="switchView('transfers')"><svg viewBox="0 0 24 24" fill="none"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label" data-i18n="nav.transfers">Transfers</span><span class="tn-badge" id="navTransferBadge" style="display:none">0</span></div>
+      <div class="tn-item" data-view="settings" onclick="switchView('settings')"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="label" data-i18n="nav.settings">Settings</span></div>
+      <div class="tn-divider"></div>
+      <div class="tn-status" id="gStatusBadge" onclick="onStatusClick()"><div class="dot offline" id="gStatusDot"></div><span id="gStatusText" data-i18n="nav.statusOffline">Offline</span></div>
+      <div class="tn-swap" title="Switch role" data-i18n="nav.switchRole" data-i18n-attr="title" onclick="switchRole()"><svg viewBox="0 0 24 24" fill="none"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </nav>
+  </div>
+
+  <div class="main-col">
+
+    <!-- OVERVIEW -->
+    <section class="view-section active" id="view-overview">
+      <div class="page-hero">
+        <div class="eyebrow" data-i18n="overview.eyebrow">NaraDrop</div>
+        <h1 data-i18n="overview.heading">Fast · Secure · Peer&#8209;to&#8209;peer</h1>
+        <p data-i18n="overview.subtitle">Your files move directly between devices — nothing ever touches a server.</p>
+      </div>
+      <div class="action-pills">
+        <button class="btn btn-primary" onclick="switchView('send')"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg><span data-i18n="overview.sendFilesBtn">Send Files</span></button>
+        <button class="btn" onclick="switchView('receive')"><svg viewBox="0 0 24 24" fill="none"><path d="M5.5 5 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7a2 2 0 0 0-1.8-1H7.3a2 2 0 0 0-1.8 1z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span data-i18n="overview.receiveFilesBtn">Receive Files</span></button>
+      </div>
+      <div class="stat-row">
+        <div class="stat-tile clickable" role="button" tabindex="0" onclick="goToDashboardStat('connected')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToDashboardStat('connected');}"><div class="stat-label" data-i18n="overview.statConnected">Connected</div><div class="stat-value green" id="ovStatConnected">0</div></div>
+        <div class="stat-tile clickable" role="button" tabindex="0" onclick="goToDashboardStat('waiting')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToDashboardStat('waiting');}"><div class="stat-label" data-i18n="overview.statWaiting">Waiting</div><div class="stat-value amber" id="ovStatPending">0</div></div>
+        <div class="stat-tile clickable" role="button" tabindex="0" onclick="goToDashboardStat('sent')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToDashboardStat('sent');}"><div class="stat-label" data-i18n="overview.statFilesSent">Files sent</div><div class="stat-value blue" id="ovStatSent">0</div></div>
+      </div>
+      <div class="card">
+        <div class="card-glow"></div>
+        <div class="section-label"><span data-i18n="overview.activeTransfers">Active transfers</span> <span id="ovTransferCount" style="color:var(--text-low);text-transform:none;letter-spacing:0;font-weight:600"></span></div>
+        <div id="ovTransferList"><div class="empty-msg" data-i18n="overview.noActiveTransfers">No active transfers</div></div>
+      </div>
+    </section>
+
+    <!-- SEND -->
+    <section class="view-section" id="view-send">
+      <div class="view-title-row"><div class="view-title" data-i18n="send.title">Send Files</div><div class="view-sub" data-i18n="send.subtitle">Broadcast files to everyone connected</div></div>
+
+      <div class="card">
+        <div class="card-glow"></div>
+        <div class="room-toggle-row">
+          <div class="room-toggle-left"><div class="room-toggle-title" data-i18n="send.sessionCodeTitle">Session code</div><div class="room-toggle-sub" data-i18n="send.sessionCodeSub">Optional — for manual joins without discovery</div></div>
+          <button class="text-toggle" id="roomToggleBtn" onclick="toggleRoomExpand()"><span id="roomToggleLabel" data-i18n="send.showCode">Show code</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="expand" id="roomExpandBody">
+          <div class="room-inner">
+            <div><div class="room-code loading" id="adminRoomId">····</div><div class="room-hint" data-i18n="send.roomHint">Share this with receivers to join your session</div></div>
+            <div class="room-btns"><button class="btn" onclick="copyRoomId()"><svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="send.copy">Copy</span></button><button class="btn btn-ghost" onclick="regenRoomId()"><svg viewBox="0 0 24 24" fill="none"><path d="M23 4v6h-6M1 20v-6h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="send.newCode">New code</span></button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="sendRequestsCard">
+        <div class="section-label" data-i18n="send.waitingToJoin">Waiting to join</div>
+        <div class="list" id="requestsList"><div class="empty-msg"><span data-i18n="send.noOneWaiting">No one is waiting</span><br><span style="font-size:11.5px;opacity:0.5" data-i18n="send.requestsAppearHere">Requests appear here</span></div></div>
+      </div>
+
+      <div class="card">
+        <div class="section-label" data-i18n="send.filesToSend">Files to send</div>
+        <div class="drop-zone locked" id="aDropZone" ondragover="onDragOver(event,'admin')" ondragleave="onDragLeave('admin')" ondrop="onDrop(event,'admin')" onclick="onDropZoneClick(event,'admin')">
+          <input type="file" id="aFileInput" multiple onchange="onFileSelected(event,'admin')" disabled />
+          <div class="drop-icon" id="aDropIconWrap"><svg id="aDropIconSvg" viewBox="0 0 24 24" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="1.75"/></svg></div>
+          <div class="drop-label" id="aDropLabel" data-i18n="send.dropLabelLocked">Connect a receiver first</div>
+          <div class="drop-sub" id="aDropSub" data-i18n="send.dropSubLocked">File selection unlocks when someone joins</div>
+        </div>
+        <div id="aFileQueueWrap" style="display:none">
+          <div class="queue-bar"><span class="queue-count" id="aFileQueueLabel">0 files ready</span><button class="btn btn-sm btn-ghost" onclick="clearAllFiles('admin')"><span data-i18n="send.clearAll">Clear all</span></button></div>
+          <div class="file-stack" id="aFileQueue"></div>
+        </div>
+        <button class="btn-broadcast" id="aBroadcastBtn" onclick="broadcastFiles('admin')" disabled>
+          <div class="fly-outline"></div>
+          <div class="bcast-state bcast-state--default">
+            <div class="fly-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <p class="fly-label" id="bcastLabelDefault" data-i18n="send.sendToAllReceivers">Send to all receivers</p>
+          </div>
+          <div class="bcast-state bcast-state--sending">
+            <div class="fly-icon-travel"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+          </div>
+          <div class="bcast-state bcast-state--sent">
+            <div class="fly-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 12.2 10.8 15 16 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <p class="fly-label" id="bcastLabelSent" data-i18n="send.sent">Sent</p>
+          </div>
+        </button>
+        <span class="bcast-sub" id="aBroadcastSub" data-i18n="send.broadcastSubAddFilesConnect">Add files and connect receivers first</span>
+      </div>
+
+      <div class="card progress-section" id="aProgressSection">
+        <div class="section-label" data-i18n="send.transferProgress">Transfer progress</div>
+        <div class="prog-tabs" id="aProgTabs"></div>
+        <div id="aProgBlocks"></div>
+      </div>
+
+      <div class="card"><div class="log-label-row" data-i18n="send.activityLog">Activity log</div><div class="log-box" id="aLogBox"></div></div>
+    </section>
+
+    <!-- RECEIVE -->
+    <section class="view-section" id="view-receive">
+      <div class="view-title-row"><div class="view-title" data-i18n="receive.title">Receive Files</div><div class="view-sub" data-i18n="receive.subtitle">Connect to a sender's session</div></div>
+
+      <div class="card connect-hero">
+        <div class="card-glow"></div>
+
+        <!-- ★ HAMSTER WHEEL RECEIVER LOADER — decorative only, above the button ★ -->
+        <div class="receiver-loader-wrap state-waiting" id="receiverLoader">
+          <div class="wheel-and-hamster">
+            <div class="wheel"></div>
+            <div class="hamster">
+              <div class="hamster__body">
+                <div class="hamster__head">
+                  <div class="hamster__ear"></div>
+                  <div class="hamster__eye"></div>
+                  <div class="hamster__nose"></div>
+                </div>
+                <div class="hamster__limb hamster__limb--fr"></div>
+                <div class="hamster__limb hamster__limb--fl"></div>
+                <div class="hamster__limb hamster__limb--br"></div>
+                <div class="hamster__limb hamster__limb--bl"></div>
+                <div class="hamster__tail"></div>
+              </div>
+            </div>
+            <div class="spoke"></div>
+          </div>
+          <!-- finished / error icon slot -->
+          <div class="receiver-loader-state-icon" id="receiverLoaderIcon"></div>
+        </div>
+
+        <div class="hero-title" id="heroTitle" data-i18n="receive.heroTitleReady">Ready to receive</div>
+        <div class="hero-sub" id="heroSub" data-i18n="receive.heroSubReady">Connect to the sender's session. Files download automatically once you're in.</div>
+        <button class="btn-connect btn-broadcast" id="connectAdminBtn" style="display:none" disabled>
+          <div class="fly-outline"></div>
+          <div class="bcast-state bcast-state--default">
+            <div class="fly-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <p class="fly-label" id="connectLabelDefault" data-i18n="receive.connectToSender">Connect to sender</p>
+          </div>
+          <div class="bcast-state bcast-state--sending">
+            <div class="fly-icon-travel"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+          </div>
+          <div class="bcast-state bcast-state--sent">
+            <div class="fly-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M8 12.2 10.8 15 16 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <p class="fly-label" id="connectLabelSent" data-i18n="receive.connectedCheck">✓ Connected</p>
+          </div>
+        </button>
+        <span class="bcast-sub" id="connectBtnSub" data-i18n="receive.subConnectingToServer">Connecting to server…</span>
+      </div>
+
+      <div class="status-banner pending" id="uStatusPending" style="display:none"><div class="banner-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="banner-title" data-i18n="receive.bannerRequestSentTitle">Request sent</div><div class="banner-desc" data-i18n="receive.bannerRequestSentDesc">Waiting for the sender to accept</div></div></div>
+      <div class="status-banner connected" id="uStatusConnected" style="display:none"><div class="banner-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="banner-title" data-i18n="receive.bannerConnectedTitle">Connected</div><div class="banner-desc" data-i18n="receive.bannerConnectedDesc">Files will download automatically</div></div></div>
+      <div class="status-banner rejected" id="uStatusRejected" style="display:none"><div class="banner-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div><div class="banner-title" data-i18n="receive.bannerDeclinedTitle">Request declined</div><div class="banner-desc" data-i18n="receive.bannerDeclinedDesc">The sender declined your request. Try again or use a session code.</div></div></div>
+
+      <div class="card">
+        <button class="text-toggle" id="manualToggle" onclick="toggleManual()"><span data-i18n="receive.enterCodeManually">Enter session code manually</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="expand" id="manualBody">
+          <div class="manual-inner">
+            <input class="room-input" id="roomIdInput" placeholder="8-character code" maxlength="8" autocapitalize="characters" autocomplete="off" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">
+            <button class="btn btn-primary" onclick="userConnectByRoomId()" style="padding:13px 22px"><span data-i18n="receive.join">Join</span></button>
+          </div>
+          <div class="manual-hint">Get the 8-character code from the sender</div>
+        </div>
+      </div>
+
+      <div class="user-transfer" id="userTransfer" style="width:100%">
+        <div class="card progress-section" id="uProgressSection" style="display:none">
+          <div class="section-label" data-i18n="receive.incomingFiles">Incoming files</div>
+          <div class="prog-tabs" id="uProgTabs"></div>
+          <div id="uProgBlocks"></div>
+        </div>
+      </div>
+
+      <div class="card"><div class="log-label-row" data-i18n="receive.connectionLog">Connection log</div><div class="log-box" id="uLogBox"></div></div>
+    </section>
+
+    <!-- CONNECTED -->
+    <section class="view-section" id="view-connected">
+      <div class="view-title-row"><div class="view-title" data-i18n="connected.title">Connected</div><div class="view-sub" data-i18n="connected.subtitle">Devices in your current session</div></div>
+      <div class="card">
+        <div class="section-label" data-i18n="connected.connectedReceivers">Connected receivers</div>
+        <div class="list" id="connectedUsersList"><div class="empty-msg"><span data-i18n="connected.noReceiversConnected">No receivers connected</span><br><span style="font-size:11.5px;opacity:0.5" data-i18n="connected.acceptRequestToStart">Accept a request to get started</span></div></div>
+      </div>
+    </section>
+
+    <!-- TRANSFERS -->
+    <section class="view-section" id="view-transfers">
+      <div class="view-title-row"><div class="view-title" data-i18n="transfers.title">Transfers</div><div class="view-sub" data-i18n="transfers.subtitle">All send and receive activity</div></div>
+      <div class="card"><div class="section-label" data-i18n="transfers.sendProgress">Send progress</div><div id="tvSendBlocks"><div class="empty-msg" data-i18n="transfers.nothingSentYet">Nothing sent yet this session</div></div></div>
+      <div class="card"><div class="section-label" data-i18n="transfers.receiveProgress">Receive progress</div><div id="tvRecvBlocks"><div class="empty-msg" data-i18n="transfers.nothingReceivedYet">Nothing received yet this session</div></div></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view-section" id="view-settings">
+      <div class="view-title-row"><div class="view-title" data-i18n="settings.title">Settings</div><div class="view-sub" data-i18n="settings.subtitle">Session and legal info</div></div>
+      <div class="card">
+        <div class="settings-row column">
+          <div>
+            <div class="settings-label" data-i18n="settings.backgroundThemeLabel">Background Theme</div>
+            <div class="settings-desc" data-i18n="settings.backgroundThemeDesc">Choose your preferred accent color.</div>
+          </div>
+          <div class="theme-swatches" id="themeSwatches"></div>
+        </div>
+        <div class="settings-row column">
+          <div>
+            <div class="settings-label" data-i18n="settings.languageLabel">Language</div>
+            <div class="settings-desc" data-i18n="settings.languageDesc">Choose your preferred language.</div>
+          </div>
+          <div class="lang-select-wrap">
+            <select class="lang-select" id="langSelect" onchange="setLanguage(this.value)">
+              <option value="en">English</option>
+              <option value="ar">Arabic</option>
+              <option value="bn">Bengali</option>
+              <option value="de">German</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="hi">Hindi</option>
+              <option value="id">Indonesian</option>
+              <option value="it">Italian</option>
+              <option value="ja">Japanese</option>
+              <option value="ko">Korean</option>
+              <option value="ms">Malay</option>
+              <option value="pt">Portuguese</option>
+              <option value="ru">Russian</option>
+              <option value="th">Thai</option>
+              <option value="tr">Turkish</option>
+              <option value="ur">Urdu</option>
+              <option value="vi">Vietnamese</option>
+              <option value="zh-Hans">Chinese Simplified</option>
+              <option value="zh-Hant">Chinese Traditional</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-row"><div><div class="settings-label" data-i18n="settings.privacyLabel">Privacy</div><div class="settings-desc" data-i18n="settings.privacyDesc">Files transfer directly between browsers via WebRTC — never through a server.</div></div><button class="btn btn-ghost btn-sm" onclick="openLegal('privacy')"><span data-i18n="settings.view">View</span></button></div>
+        <div class="settings-row"><div><div class="settings-label" data-i18n="settings.termsLabel">Terms of Service</div><div class="settings-desc" data-i18n="settings.termsDesc">Usage terms for NaraDrop.</div></div><button class="btn btn-ghost btn-sm" onclick="openLegal('terms')"><span data-i18n="settings.view">View</span></button></div>
+        <div class="settings-row"><div><div class="settings-label" data-i18n="settings.contactLabel">Contact</div><div class="settings-desc" data-i18n="settings.contactDesc">Questions or feedback.</div></div><button class="btn btn-ghost btn-sm" onclick="openLegal('contact')"><span data-i18n="settings.view">View</span></button></div>
+      </div>
+    </section>
+
+    <div class="app-footer"><div class="footer-copy" data-i18n="footer.copyright" data-i18n-html="true">© 2026 NaraDrop · Built by <a href="https://aboutnahid.vercel.app" target="_blank" rel="noopener">Nahid</a></div></div>
+  </div>
+</div>
+
+<div style="display:none"><div id="sideMeAvatar"></div><div id="sideMeRole"></div></div>
+
+<script src="i18n/en.js"></script>
+
+<script>
+  'use strict';
+
+/* ========================================================================
+   NaraDrop i18n engine
+   - window.NARA_I18N is populated per-language by i18n/<code>.js files
+   - window.t(key, vars)          -> translated string with {{var}} replaced
+   - window.applyTranslations()   -> (re)apply translations to the DOM
+   - window.setLanguage(code)     -> persist + load + apply a language
+   ======================================================================== */
+(function(){
+  const LANG_KEY='naradrop_language';
+  const RTL_LANGS=['ar','ur'];
+  const state={ current:'en' };
+
+  function getValue(langCode,path){
+    const dict=window.NARA_I18N && window.NARA_I18N[langCode];
+    if(!dict)return undefined;
+    return path.split('.').reduce((o,k)=>(o&&typeof o==='object')?o[k]:undefined,dict);
+  }
+
+  function resolve(path){
+    let val=getValue(state.current,path);
+    if(val===undefined||val===null)val=getValue('en',path);
+    return val; // may still be undefined if key genuinely doesn't exist anywhere
+  }
+
+  // Public: t('some.key', {count:3}) -> interpolated string, never returns undefined
+  function t(path,vars){
+    let val=resolve(path);
+    if(val===undefined||val===null)val=path; // last-resort fallback, never show "undefined"
+    if(vars&&typeof val==='string'){
+      Object.keys(vars).forEach(k=>{
+        val=val.replace(new RegExp('\\{\\{'+k+'\\}\\}','g'),vars[k]);
+      });
+    }
+    return val;
+  }
+
+  // Ids whose text is split into per-letter <span> elements for animation.
+  // After translating these, re-run the letter-wrap so the effect still works.
+  const LETTER_WRAP_IDS=['bcastLabelDefault','bcastLabelSent','connectLabelDefault','connectLabelSent'];
+
+  // Snapshot of each i18n element's ORIGINAL text/HTML as authored in the
+  // HTML source, captured once before any translation ever runs. Used as
+  // the final fallback below — see applyToElement.
+  const defaultText=new WeakMap();
+  function snapshotDefaults(){
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      if(defaultText.has(el))return;
+      defaultText.set(el,el.hasAttribute('data-i18n-html')?el.innerHTML:el.textContent);
+    });
+  }
+
+  function applyToElement(el){
+    const key=el.getAttribute('data-i18n');
+    if(!key)return;
+    if(!defaultText.has(el))defaultText.set(el,el.hasAttribute('data-i18n-html')?el.innerHTML:el.textContent);
+
+    // Special case: footer copyright contains an HTML link placeholder
+    if(key==='footer.copyright'){
+      let val=resolve('footer.copyright');
+      if(val===undefined||val===null)val=defaultText.get(el);
+      if(val===undefined||val===null)return;
+      const rawAuthorName=t('footer.authorName');
+      const authorName=(rawAuthorName&&rawAuthorName!=='footer.authorName')?rawAuthorName:'Nahid';
+      const existingLink=el.querySelector('a');
+      const href=existingLink?existingLink.getAttribute('href'):'https://aboutnahid.vercel.app';
+      const target=existingLink?(existingLink.getAttribute('target')||'_blank'):'_blank';
+      const rel=existingLink?(existingLink.getAttribute('rel')||'noopener'):'noopener';
+      const linkHtml=`<a href="${href}" target="${target}" rel="${rel}">${authorName}</a>`;
+      el.innerHTML=String(val).replace('{{authorLink}}',linkHtml);
+      return;
+    }
+
+    let val=resolve(key);
+    // A key missing from BOTH the current language and English used to leave
+    // the element completely untouched — fine on first load (it just kept
+    // its hardcoded English), but after switching languages once, that
+    // "untouched" text was whatever the PREVIOUS language had rendered.
+    // Result: switching en.g. Korean -> Japanese would only update the keys
+    // that exist in ja.js, leaving every missing key stuck showing Korean —
+    // a mixed-language page. Fall back to the true original default instead.
+    if(val===undefined||val===null)val=defaultText.get(el);
+    if(val===undefined||val===null)return;
+
+    const attrList=el.getAttribute('data-i18n-attr');
+    if(attrList){
+      attrList.split(',').forEach(a=>{
+        const name=a.trim();
+        if(name)el.setAttribute(name,val);
+      });
+      return;
+    }
+
+    if(el.hasAttribute('data-i18n-html')){
+      el.innerHTML=val;
+    }else{
+      el.textContent=val;
+    }
+
+    if(LETTER_WRAP_IDS.includes(el.id)&&typeof window.wrapBcastLetters==='function'){
+      window.wrapBcastLetters(el);
+    }
+  }
+
+  function applyTranslations(langCode){
+    if(langCode)state.current=langCode;
+    document.querySelectorAll('[data-i18n]').forEach(applyToElement);
+    try{
+      document.documentElement.setAttribute('lang',state.current);
+      document.documentElement.setAttribute('dir',RTL_LANGS.includes(state.current)?'rtl':'ltr');
+    }catch(e){}
+  }
+
+  function loadLanguageFile(code){
+    return new Promise(resolve=>{
+      if(code==='en'||(window.NARA_I18N&&window.NARA_I18N[code])){resolve();return;}
+      const existing=document.querySelector('script[data-i18n-lang="'+code+'"]');
+      if(existing){
+        existing.addEventListener('load',()=>resolve());
+        existing.addEventListener('error',()=>resolve());
+        return;
+      }
+      const s=document.createElement('script');
+      s.src='i18n/'+code+'.js';
+      s.setAttribute('data-i18n-lang',code);
+      s.onload=()=>resolve();
+      s.onerror=()=>{console.warn('NaraDrop i18n: failed to load language file for "'+code+'", falling back to English.');resolve();};
+      document.head.appendChild(s);
+    });
+  }
+
+  // Guards against a race condition: if the user switches languages twice in
+  // quick succession (or a slow network reorders the two file downloads),
+  // whichever i18n file finished loading LAST used to win — regardless of
+  // which language was actually selected last. That left the <select>
+  // showing one language while the page rendered translations from a
+  // different, stale one. langRequestId tags each switch so only the most
+  // recent request is ever allowed to apply its translations.
+  let langRequestId=0;
+
+  function setLanguage(code){
+    try{localStorage.setItem(LANG_KEY,code);}catch(e){}
+    const requestId=++langRequestId;
+    loadLanguageFile(code).then(()=>{
+      if(requestId!==langRequestId)return; // superseded by a newer selection
+      applyTranslations(code);
+    });
+  }
+
+  function initLanguage(){
+    let saved='en';
+    try{saved=localStorage.getItem(LANG_KEY)||'en';}catch(e){}
+    const sel=document.getElementById('langSelect');
+    if(sel)sel.value=saved;
+    const requestId=++langRequestId;
+    loadLanguageFile(saved).then(()=>{
+      if(requestId!==langRequestId)return;
+      applyTranslations(saved);
+    });
+  }
+
+  // Translate elements added to the DOM after the initial pass (dynamic UI).
+  const observer=new MutationObserver(mutations=>{
+    mutations.forEach(m=>{
+      m.addedNodes.forEach(node=>{
+        if(node.nodeType!==1)return;
+        if(node.matches&&node.matches('[data-i18n]'))applyToElement(node);
+        if(node.querySelectorAll){
+          node.querySelectorAll('[data-i18n]').forEach(applyToElement);
+        }
+      });
+    });
+  });
+
+  document.addEventListener('DOMContentLoaded',()=>{
+    initLanguage();
+    observer.observe(document.body,{childList:true,subtree:true});
+  });
+
+  window.t=t;
+  window.applyTranslations=applyTranslations;
+  window.setLanguage=setLanguage;
+})();
+</script>
+
+
+<script>
+(function(){
+  const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(reduced)return;
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('.btn, .btn-broadcast, .chip-accept, .chip-reject, .modal-btn');
+    if(!btn)return;
+    const r=btn.getBoundingClientRect();
+    const span=document.createElement('span');
+    const size=Math.max(r.width,r.height)*1.2;
+    span.className='ripple';
+    span.style.width=span.style.height=size+'px';
+    span.style.left=(e.clientX-r.left-size/2)+'px';
+    span.style.top=(e.clientY-r.top-size/2)+'px';
+    btn.style.position=btn.style.position||'relative';
+    btn.appendChild(span);
+    setTimeout(()=>span.remove(),720);
+  });
+})();
+</script>
+
+<script>
+(function(){
+  const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(reduced)return;
+  document.addEventListener('pointermove',e=>{
+    const btn=e.target.closest('.btn, .btn-broadcast, .btn-connect');
+    if(!btn)return;
+    const r=btn.getBoundingClientRect();
+    btn.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');
+    btn.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%');
+  },{passive:true});
+})();
+</script>
+
+<script>
+/* ===== THEME / ACCENT COLOR SYSTEM ===== */
+const THEME_COLORS=[
+  {id:'purple', label:'Purple',  accent:'#8471ff', light:'#b3a6ff', glowA:0.45},
+  {id:'blue',   label:'Blue',    accent:'#3b82f6', light:'#93c5fd', glowA:0.45},
+  {id:'cyan',   label:'Cyan',    accent:'#22d3ee', light:'#a5f3fc', glowA:0.4},
+  {id:'emerald',label:'Emerald', accent:'#10b981', light:'#8fedc7', glowA:0.4},
+  {id:'amber',  label:'Amber',   accent:'#f59e0b', light:'#fcd48b', glowA:0.4},
+  {id:'orange', label:'Orange',  accent:'#f97316', light:'#fdba74', glowA:0.42},
+  {id:'rose',   label:'Rose',    accent:'#f43f5e', light:'#fca5b5', glowA:0.42},
+  {id:'silver', label:'Silver',  accent:'#cbd5e1', light:'#f1f5f9', glowA:0.3}
+];
+const THEME_STORAGE_KEY='naradrop-accent-theme';
+
+function hexToRgb(hex){
+  const h=hex.replace('#','');
+  const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);
+  return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};
+}
+function rgba(hex,a){const{r,g,b}=hexToRgb(hex);return `rgba(${r},${g},${b},${a})`;}
+
+function applyTheme(id,persist){
+  const t=THEME_COLORS.find(c=>c.id===id)||THEME_COLORS[0];
+  const root=document.documentElement.style;
+  root.setProperty('--accent',t.accent);
+  root.setProperty('--accent-light',t.light);
+  root.setProperty('--accent-glow',rgba(t.accent,t.glowA));
+  root.setProperty('--accent-dim',rgba(t.accent,0.15));
+  root.setProperty('--violet',t.accent);
+  root.setProperty('--violet-soft',t.light);
+  root.setProperty('--violet-dim',rgba(t.accent,0.15));
+  if(persist){try{localStorage.setItem(THEME_STORAGE_KEY,id);}catch(e){}}
+  document.querySelectorAll('.theme-swatch').forEach(sw=>{
+    sw.classList.toggle('selected',sw.dataset.themeId===id);
+  });
+}
+
+function buildThemeSwatches(){
+  const wrap=document.getElementById('themeSwatches');
+  if(!wrap)return;
+  let current='purple';
+  try{current=localStorage.getItem(THEME_STORAGE_KEY)||'purple';}catch(e){}
+  wrap.innerHTML='';
+  THEME_COLORS.forEach(t=>{
+    const item=document.createElement('div');
+    item.className='theme-swatch-item';
+    const sw=document.createElement('div');
+    sw.className='theme-swatch'+(t.id===current?' selected':'');
+    sw.dataset.themeId=t.id;
+    sw.style.setProperty('--sw-color',t.accent);
+    sw.style.setProperty('--sw-glow',rgba(t.accent,0.35));
+    sw.title=t.label;
+    sw.innerHTML='<span class="swatch-check"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    sw.onclick=()=>applyTheme(t.id,true);
+    const label=document.createElement('div');
+    label.className='theme-swatch-label';label.textContent=t.label;
+    item.appendChild(sw);item.appendChild(label);
+    wrap.appendChild(item);
+  });
+}
+
+(function initTheme(){
+  let saved='purple';
+  try{saved=localStorage.getItem(THEME_STORAGE_KEY)||'purple';}catch(e){}
+  applyTheme(saved,false);
+  document.addEventListener('DOMContentLoaded',buildThemeSwatches);
+})();
+</script>
+
+<script>
+const SIG_URL='wss://naradrop-signaling.onrender.com';
+const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+const CHUNK=64*1024;
+
+let currentRole=null,ws=null,wsOk=false,myId=null;
+const HOST_KEY=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+let lastCode=null,pongTimer=null,openTimer=null;
+let reconnAttempts=0,reconnTimer=null,manualDiscon=false;
+let pendingCallbackAfterConnect=null;
+
+const adminPeers={},adminRequests={};
+let adminRoomId=null,adminFilesQueue=[],adminStatSent=0;
+const adminSendJobs={},adminRecvState={};
+
+let userPeer=null,userConnState='idle',userFilesQueue=[],userStatSent=0;
+const userSendJobs={},userRecvState={};
+
+const incomingBatchQueue=[];
+let batchModalOpen=false;
+
+window.NaraTransfer={activeTransfers:0};
+
+// ---- ReceiverLoader state driver (decorative only — never touches the button) ----
+function setReceiverLoaderState(state){
+  const wrap=document.getElementById('receiverLoader');
+  const icon=document.getElementById('receiverLoaderIcon');
+  if(!wrap)return;
+  wrap.className='receiver-loader-wrap state-'+state;
+  if(!icon)return;
+  if(state==='finished'){
+    icon.innerHTML='<svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }else if(state==='error'){
+    icon.innerHTML='<svg viewBox="0 0 24 24" fill="none"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+  }else{
+    icon.innerHTML='';
+  }
+}
+// Pause/resume hamster: tab hidden OR active file transfer
+(function(){
+  function syncPlay(){
+    const pause=document.hidden||(window.NaraTransfer&&window.NaraTransfer.activeTransfers>0);
+    document.querySelectorAll('.wheel-and-hamster,.wheel-and-hamster *').forEach(el=>{
+      el.style.animationPlayState=pause?'paused':'';
+    });
+  }
+  document.addEventListener('visibilitychange',syncPlay);
+  window.addEventListener('nara-transfer-state',syncPlay);
+})();
+
+function naraTransferInc(){
+  window.NaraTransfer.activeTransfers++;ntd();
+  if(currentRole==='user'&&userConnState==='connected')setReceiverLoaderState('receiving');
+}
+function naraTransferDec(){
+  window.NaraTransfer.activeTransfers=Math.max(0,window.NaraTransfer.activeTransfers-1);ntd();
+  if(currentRole==='user'&&window.NaraTransfer.activeTransfers===0&&userConnState==='connected')setReceiverLoaderState('connected');
+}
+function ntd(){window.dispatchEvent(new CustomEvent('nara-transfer-state',{detail:{active:window.NaraTransfer.activeTransfers>0,transferCount:window.NaraTransfer.activeTransfers}}));}
+
+function chooseRole(role){
+  currentRole=role;
+  document.getElementById('roleScreen').style.display='none';
+  document.getElementById('appShell').classList.add('active');
+  document.getElementById('sideMeRole').textContent=role==='admin'?'Sending files':'Receiving files';
+  switchView(role==='admin'?'send':'receive');
+  log('NaraDrop started in '+role.toUpperCase()+' mode.','info',role);
+  connectSignaling();
+}
+
+function switchView(view){
+  document.querySelectorAll('.tn-item').forEach(i=>i.classList.toggle('active',i.dataset.view===view));
+  document.querySelectorAll('.view-section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('view-'+view)?.classList.add('active');
+  if(view==='overview')renderOverview();
+  if(view==='transfers')renderTransfersView();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// Routes the dashboard stat cards (Connected / Waiting / Files sent) to the
+// existing, already-live view that holds that data — no separate/duplicate
+// state or mock data, just navigation into the real panels.
+function goToDashboardStat(kind){
+  if(kind==='connected'){
+    // Connected peers already live in the Peers view (renderAdminConnectedUsers
+    // keeps it in sync on every connect/disconnect event).
+    switchView('connected');
+    return;
+  }
+
+  if(kind==='waiting'){
+    if(currentRole==='admin'){
+      // Admin's pending join requests are real state in `adminRequests`
+      // (same object renderAdminRequests reads). Show them in their own
+      // modal instead of routing into the Send Files view.
+      openWaitingRequestsModal();
+    }else{
+      // A receiver's own "waiting for approval" state is shown as a status
+      // banner in the Receive view, not an admin-style approval list.
+      switchView('receive');
+    }
+    return;
+  }
+
+  if(kind==='sent'){
+    // Active + completed transfers already live in the Transfers view
+    // (renderTransfersView reads the real send/receive job state).
+    switchView('transfers');
+    return;
+  }
+}
+
+function switchRole(){
+  manualDiscon=true;clearTimeout(reconnTimer);
+  if(ws){try{ws.onclose=null;ws.close();}catch(e){}ws=null;}
+  wsOk=false;myId=null;
+  Object.keys(adminPeers).forEach(cleanupAdminPeer);
+  Object.keys(adminRequests).forEach(id=>delete adminRequests[id]);
+  adminFilesQueue=[];adminStatSent=0;
+  if(userPeer){try{userPeer.pc?.close();}catch(e){}userPeer=null;}
+  userConnState='idle';
+  document.getElementById('appShell').classList.remove('active');
+  document.getElementById('roleScreen').style.display='flex';
+  currentRole=null;
+}
+
+function connectSignaling(){
+  if(ws){try{ws.onclose=null;ws.close();}catch(e){}}
+  manualDiscon=false;setStatus('connecting');log('Connecting to server…','info');
+  try{ws=new WebSocket(SIG_URL);}catch(e){setStatus('offline');scheduleReconn();return;}
+  clearTimeout(openTimer);clearTimeout(pongTimer);
+  const sock=ws;openTimer=setTimeout(()=>{if(sock.readyState===0)sock.close();},45000);
+  ws.onopen=()=>{
+    clearTimeout(openTimer);
+    wsOk=true;reconnAttempts=0;setStatus('connecting');
+    const d=getDeviceInfo(),role=currentRole||'user';
+    ws.send(JSON.stringify({type:'register',name:d.name,deviceType:d.deviceType,browser:d.browser,os:d.os,role}));
+  };
+  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}handleSig(m);};
+  ws.onclose=()=>{wsOk=false;myId=null;setStatus('offline');if(!manualDiscon)scheduleReconn();};
+  ws.onerror=()=>{};
+}
+
+function scheduleReconn(){
+  clearTimeout(reconnTimer);reconnAttempts++;
+  const delay=Math.round(Math.min(15000,1000*Math.pow(1.6,reconnAttempts))*(0.5+Math.random()*0.5));
+  log('Retrying in '+Math.round(delay/1000)+'s…','info');
+  reconnTimer=setTimeout(()=>{if(!manualDiscon)connectSignaling();},delay);
+}
+
+function onStatusClick(){if(wsOk)return;reconnAttempts=0;clearTimeout(reconnTimer);connectSignaling();}
+
+function handleSig(msg){
+  if(msg.type==='registered'){
+    myId=msg.id;setStatus('online');log('Online. ID: '+myId,'ok');
+    if(currentRole==='admin'){
+      
+      updateAdminRoomIdUI();wsSend({type:'set-room-id',roomId:adminRoomId,hostKey:HOST_KEY});
+    }else{
+      const btn=document.getElementById('connectAdminBtn');
+      btn.disabled=false;
+      document.getElementById('connectBtnSub').textContent='Tap to send a connection request';
+    }
+    if(pendingCallbackAfterConnect){const cb=pendingCallbackAfterConnect;pendingCallbackAfterConnect=null;cb();}
+    return;
+  }
+  if(msg.type==='pong'){clearTimeout(pongTimer);return;}
+  if(msg.type==='room-id'){adminRoomId=msg.roomId;updateAdminRoomIdUI();return;}
+  if(msg.type==='error'&&currentRole==='user'&&!userPeer)showUserState('idle');
+  if(msg.type==='connect-request'){if(currentRole==='admin')handleAdminIncomingRequest(msg.from,msg.fromName);return;}
+  if(msg.type==='connect-response'){if(currentRole==='user')handleUserConnectResponse(msg.from,msg.accepted);return;}
+  if(msg.type==='signal'){handleRtcSignal(msg.from,msg.payload);return;}
+  if(msg.type==='admin-not-found'){
+    if(currentRole==='user'){toast('Not found','No sender is online. Try entering a session code.','error');showUserState('idle');log('No sender found online.','err');}
+    return;
+  }
+  if(msg.type==='error'){toast('Error',msg.message||'Something went wrong.','error');return;}
+}
+
+function wsSend(obj){if(ws&&wsOk)ws.send(JSON.stringify(obj));}
+function sendSig(to,payload){wsSend({type:'signal',to,payload});}
+
+function handleAdminIncomingRequest(fromId,fromName){
+  if(adminRequests[fromId])return;
+  adminRequests[fromId]={ts:Date.now(),name:fromName||fromId};
+  renderAdminRequests();renderAdminStats();renderWaitingRequestsModal();
+  log('New connection request from: '+fromId,'info','admin');
+  toast('New request','Someone wants to join your session.','info');
+}
+
+function adminRespondRequest(fromId,accepted){
+  wsSend({type:'connect-response',to:fromId,accepted});
+  delete adminRequests[fromId];
+  if(accepted){log('Accepted request from '+fromId+'. Establishing WebRTC…','ok','admin');startRtcOfferer(fromId,'admin');}
+  else{log('Rejected request from '+fromId,'info','admin');}
+  renderAdminRequests();renderAdminStats();renderWaitingRequestsModal();
+}
+
+function userConnectByRoomId(){
+  const code=document.getElementById('roomIdInput').value.trim().toUpperCase();
+  if(code.length!==8){toast('Invalid code','Enter the 8-character room code.','error');return;}
+  if(!wsOk||!myId){toast('Not connected','Still connecting to server…','error');return;}
+  lastCode=code;showUserState('requesting');wsSend({type:'connect-request-to-room',roomId:code});
+}
+function handleUserConnectResponse(adminId,accepted){
+  if(accepted){log('Sender accepted! Establishing P2P connection…','ok','user');showUserState('connecting');startRtcAnswerer(adminId,'user');}
+  else{log('Sender declined the request.','err','user');showUserState('rejected');toast('Declined','The sender declined your connection.','error');}
+}
+
+function showUserState(state){
+  userConnState=state;
+  // ★ drive the decorative receiver loader (above the button, never inside it)
+  setReceiverLoaderState(
+    state==='idle'       ?'waiting'   :
+    state==='requesting' ?'connecting':
+    state==='connecting' ?'connecting':
+    state==='connected'  ?'connected' :
+    state==='rejected'   ?'error'     :'waiting'
+  );
+
+  const pending=document.getElementById('uStatusPending');
+  const connected=document.getElementById('uStatusConnected');
+  const rejected=document.getElementById('uStatusRejected');
+  const btn=document.getElementById('connectAdminBtn');
+  const sub=document.getElementById('connectBtnSub');
+  const title=document.getElementById('heroTitle');
+  const heroSub=document.getElementById('heroSub');
+  pending.style.display='none';connected.style.display='none';rejected.style.display='none';
+
+  // Button only ever changes state via the shared fly-button engine —
+  // same classes (is-sending/is-sent), same timing, same icon-travel as
+  // the "Send to all receivers" button. Never resized or reshaped.
+  const defaultLabelEl=document.getElementById('connectLabelDefault');
+
+  if(state==='idle'){
+    btn.disabled=!wsOk;
+    flyButtonReset('connectAdminBtn',defaultLabelEl);
+    sub.textContent=wsOk?'Tap to send a connection request':'Connecting to server…';
+    title.textContent='Ready to receive';
+    heroSub.textContent='Connect to the sender\'s session. Files download automatically once you\'re in.';
+  }else if(state==='requesting'){
+    btn.disabled=true;
+    flyButtonStart('connectAdminBtn'); // airplane flies left → right, same 0.8s travel
+    sub.textContent='Connecting…';
+    title.textContent='Waiting for approval';
+    heroSub.textContent='Your request has been sent. The sender will accept or decline shortly.';
+    pending.style.display='flex';
+  }else if(state==='connecting'){
+    btn.disabled=true;
+    sub.textContent='Connecting…';
+    title.textContent='Connecting';
+    heroSub.textContent='Establishing a secure direct connection to the sender.';
+    pending.style.display='flex';
+  }else if(state==='connected'){
+    btn.disabled=true;
+    flyButtonComplete('connectAdminBtn'); // ✓ Connected — same checkmark-appear as ✓ Sent
+    sub.textContent='Ready to receive files';
+    title.textContent='Connected';
+    heroSub.textContent='You\'re connected to the sender. Files will download automatically when sent.';
+    connected.style.display='flex';
+  }else if(state==='rejected'){
+    btn.disabled=false;
+    flyButtonReset('connectAdminBtn',defaultLabelEl); // back to "Connect to sender"
+    sub.textContent='Failed — tap to try again';
+    title.textContent='Request declined';
+    heroSub.textContent='The sender declined your request. Try again or use a session code.';
+    rejected.style.display='flex';
+  }
+  renderOverview();
+}
+
+function makePc(id){
+  const pc=new RTCPeerConnection({iceServers:ICE});
+  pc.onicecandidate=e=>{if(e.candidate)sendSig(id,{kind:'candidate',data:e.candidate});};
+  return pc;
+}
+
+function startRtcOfferer(id,role){
+  const pc=makePc(id);
+  const dc=pc.createDataChannel('naradrop',{ordered:true});
+  if(role==='admin'){adminPeers[id]={pc,dc:null};wireAdminDc(id,dc);pc.onconnectionstatechange=()=>handleAdminPcState(id,pc.connectionState);}
+  pc.createOffer().then(o=>pc.setLocalDescription(o).then(()=>sendSig(id,{kind:'offer',data:o}))).catch(e=>{log('Offer error: '+e.message,'err',role);});
+}
+
+function startRtcAnswerer(id,role){
+  const pc=makePc(id);
+  if(role==='user'){userPeer={pc,dc:null};pc.ondatachannel=e=>wireUserDc(e.channel);pc.onconnectionstatechange=()=>handleUserPcState(pc.connectionState);}
+}
+
+function handleRtcSignal(fromId,payload){
+  const role=currentRole;
+  let pc=role==='admin'?adminPeers[fromId]?.pc:userPeer?.pc;
+  if(payload.kind==='offer'){
+    if(!pc){
+      if(role==='user'){pc=makePc(fromId);userPeer={pc,dc:null};pc.ondatachannel=e=>wireUserDc(e.channel);pc.onconnectionstatechange=()=>handleUserPcState(pc.connectionState);}
+      else return;
+    }
+    pc.setRemoteDescription(new RTCSessionDescription(payload.data)).then(()=>pc.createAnswer()).then(a=>pc.setLocalDescription(a).then(()=>sendSig(fromId,{kind:'answer',data:a}))).catch(e=>log('Answer error: '+e.message,'err'));
+    return;
+  }
+  if(payload.kind==='answer'){if(!pc)return;pc.setRemoteDescription(new RTCSessionDescription(payload.data)).catch(e=>log('setRemote error: '+e.message,'err'));return;}
+  if(payload.kind==='candidate'){if(!pc)return;pc.addIceCandidate(new RTCIceCandidate(payload.data)).catch(()=>{});return;}
+}
+
+const DOWN=['failed','disconnected','closed'];
+function handleAdminPcState(id,state){
+  const rec=adminPeers[id];if(!rec)return;
+  clearTimeout(rec.grace);
+  if(!DOWN.includes(state))return;
+  if(state!=='closed'&&wsOk)rec.pc.createOffer({iceRestart:true}).then(o=>rec.pc.setLocalDescription(o).then(()=>sendSig(id,{kind:'offer',data:o}))).catch(()=>{});
+  rec.grace=setTimeout(()=>{if(adminPeers[id]===rec&&rec.pc.connectionState!=='connected')cleanupAdminPeer(id);},state==='closed'?0:15000);
+}
+
+function handleUserPcState(state){
+  const rec=userPeer;if(!rec)return;
+  clearTimeout(rec.grace);
+  if(!DOWN.includes(state))return;
+  rec.grace=setTimeout(()=>{
+    if(userPeer!==rec||rec.pc.connectionState==='connected')return;
+    userPeer=null;rec.pc.close();showUserState('idle');
+    toast('Disconnected','Connection lost. The host must approve you again.','error');
+    if(lastCode&&wsOk){showUserState('requesting');wsSend({type:'connect-request-to-room',roomId:lastCode});}
+  },state==='closed'?0:18000);
+}
+
+function wireAdminDc(id,dc){
+  dc.binaryType='arraybuffer';
+  if(adminPeers[id])adminPeers[id].dc=dc;
+  dc.onopen=()=>{if(adminPeers[id])adminPeers[id].connectedAt=Date.now();renderAdminConnectedUsers();renderAdminStats();updateAdminDropZone();updateAdminBroadcastBtn();log('Receiver connected: '+id,'ok','admin');toast('Receiver joined','A new receiver connected to your session.','success');};
+  dc.onclose=()=>cleanupAdminPeer(id);
+  dc.onerror=()=>{};
+  dc.onmessage=ev=>{
+    if(typeof ev.data==='string'){let m;try{m=JSON.parse(ev.data);}catch(e){return;}handleControlMsg(id,m,'admin');}
+    else{handleBinaryChunk(id,ev.data,'admin');}
+  };
+}
+
+function cleanupAdminPeer(id){
+  const rec=adminPeers[id];if(!rec)return;
+  try{rec.dc?.close();}catch(e){}
+  try{rec.pc?.close();}catch(e){}
+  delete adminPeers[id];delete adminRecvState[id];
+  renderAdminConnectedUsers();renderAdminStats();updateAdminDropZone();updateAdminBroadcastBtn();
+  log('Receiver disconnected: '+id,'err','admin');
+}
+
+function adminDisconnectUser(id){cleanupAdminPeer(id);toast('Removed','Receiver disconnected from session.','info');}
+
+function wireUserDc(dc){
+  dc.binaryType='arraybuffer';
+  if(userPeer)userPeer.dc=dc;
+  dc.onopen=()=>{showUserState('connected');document.getElementById('userTransfer').classList.add('visible');log('P2P connection established!','ok','user');toast('Connected!','You\'re now connected to the sender.','success');};
+  dc.onclose=()=>{userPeer=null;showUserState('idle');document.getElementById('userTransfer').classList.remove('visible');log('Connection closed.','err','user');};
+  dc.onerror=()=>{};
+  dc.onmessage=ev=>{
+    if(typeof ev.data==='string'){let m;try{m=JSON.parse(ev.data);}catch(e){return;}handleControlMsg('admin',m,'user');}
+    else{handleBinaryChunk('admin',ev.data,'user');}
+  };
+}
+
+function handleControlMsg(peerId,msg,role){
+  if(msg.type==='batch-request'){incomingBatchQueue.push({peerId,batchId:msg.batchId,files:msg.files,role});if(!batchModalOpen)showNextBatchModal();return;}
+  if(msg.type==='batch-accept'){log(peerId+' accepted batch.','ok',role);sendBatchSeq(peerId,msg.batchId,role);return;}
+  if(msg.type==='batch-reject'){log(peerId+' rejected the files.','err',role);markBatchFailed(peerId,msg.batchId,role);return;}
+  if(msg.type==='file-meta'){
+    naraTransferInc();
+    const rs=role==='admin'?adminRecvState:userRecvState;
+    rs[peerId]={batchId:msg.batchId,fileIdx:msg.fileIdx,meta:msg,chunks:[],received:0,lastTs:performance.now(),lastBytes:0};
+    ensureRecvBar(peerId,msg.batchId,msg.fileIdx,msg.name,msg.size,role);
+    log('Receiving: '+msg.name,'info',role);return;
+  }
+  if(msg.type==='file-end'){finishRecv(peerId,msg.batchId,msg.fileIdx,role);return;}
+  if(msg.type==='file-cancel'){
+    const rs=role==='admin'?adminRecvState:userRecvState;
+    const r=rs[peerId];
+    if(r&&r.batchId===msg.batchId&&r.fileIdx===msg.fileIdx){markRecvBar(peerId,msg.batchId,msg.fileIdx,'failed',role);delete rs[peerId];naraTransferDec();}
+    return;
+  }
+}
+
+function handleBinaryChunk(peerId,buf,role){
+  const rs=role==='admin'?adminRecvState:userRecvState;
+  const r=rs[peerId];if(!r)return;
+  r.chunks.push(buf);r.received+=buf.byteLength;
+  const now=performance.now(),dt=now-r.lastTs;
+  if(dt>200){
+    const speed=(r.received-r.lastBytes)/(dt/1000);
+    r.lastTs=now;r.lastBytes=r.received;
+    const pct=Math.min(100,Math.round((r.received/r.meta.size)*100));
+    const eta=speed>0?Math.max(0,(r.meta.size-r.received)/speed):0;
+    updateRecvBar(peerId,r.batchId,r.fileIdx,pct,speed,eta,role);
+  }
+}
+
+function finishRecv(peerId,batchId,fileIdx,role){
+  const rs=role==='admin'?adminRecvState:userRecvState;
+  const r=rs[peerId];if(!r)return;
+  const blob=new Blob(r.chunks,{type:r.meta.mime||'application/octet-stream'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=r.meta.name;a.click();
+  URL.revokeObjectURL(url);
+  markRecvBar(peerId,batchId,fileIdx,'done',role);
+  if(role==='user'){document.getElementById('uProgressSection').style.display='block';userStatSent++;}
+  log('Saved: '+r.meta.name,'ok',role);
+  toast('File saved',r.meta.name,'success');
+  // ★ flash finished state then revert to connected (decorative loader only)
+  if(currentRole==='user'){
+    setReceiverLoaderState('finished');
+    setTimeout(()=>{if(userConnState==='connected')setReceiverLoaderState('connected');},1800);
+  }
+  delete rs[peerId];naraTransferDec();
+  renderOverview();
+}
+
+function showNextBatchModal(){
+  if(!incomingBatchQueue.length){batchModalOpen=false;return;}
+  batchModalOpen=true;
+  const{peerId,batchId,files,role}=incomingBatchQueue[0];
+  const totalSize=files.reduce((a,f)=>a+f.size,0);
+  const el=document.createElement('div');
+  el.id='reqModal';el.className='modal-overlay';
+  el.innerHTML=`<div class="modal-sheet">
+    <div class="modal-eyebrow">Incoming files</div>
+    <div class="modal-title">${files.length} file${files.length>1?'s':''} ready</div>
+    <div class="modal-sub">${formatBytes(totalSize)} total · From sender</div>
+    <div class="modal-files">
+      ${files.map(f=>`<div class="modal-file-row">
+        <div class="modal-file-icon">${getFileIcon(f.name)}</div>
+        <div><div class="modal-file-name">${escHtml(f.name)}</div><div class="modal-file-size">${formatBytes(f.size)}</div></div>
+      </div>`).join('')}
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn accept" onclick="respondBatch('${peerId}','${batchId}',true,'${role}')"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Save files</button>
+      <button class="modal-btn decline" onclick="respondBatch('${peerId}','${batchId}',false,'${role}')"><svg viewBox="0 0 24 24" fill="none"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Decline</button>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+}
+
+function respondBatch(peerId,batchId,accepted,role){
+  document.getElementById('reqModal')?.remove();incomingBatchQueue.shift();
+  const dc=role==='admin'?adminPeers[peerId]?.dc:userPeer?.dc;
+  if(dc)dc.send(JSON.stringify({type:accepted?'batch-accept':'batch-reject',batchId}));
+  log((accepted?'Accepted':'Declined')+' files from '+peerId,accepted?'ok':'info',role);
+  setTimeout(showNextBatchModal,250);
+}
+
+function broadcastFiles(role){
+  const files=role==='admin'?adminFilesQueue:userFilesQueue;
+  if(!files.length)return;
+  const openPeers=role==='admin'
+    ?Object.keys(adminPeers).filter(id=>adminPeers[id].dc?.readyState==='open')
+    :(userPeer?.dc?.readyState==='open'?['admin']:[]);
+  if(!openPeers.length)return toast('No connections','No receivers are connected.','error');
+  const batchId='B'+Date.now();
+  const filesInfo=files.map((f,i)=>({idx:i,name:f.name,size:f.size,mime:f.type}));
+  const jobs=role==='admin'?adminSendJobs:userSendJobs;
+  jobs[batchId]={};
+  files.forEach((f,i)=>{jobs[batchId][i]={};openPeers.forEach(pid=>{jobs[batchId][i][pid]={total:f.size,offset:0,paused:false,cancelled:false,lastTs:0,lastBytes:0,done:false};});});
+  buildSendProgressUI(batchId,files.map(f=>f.name),openPeers,role);
+  openPeers.forEach(pid=>{const dc=role==='admin'?adminPeers[pid]?.dc:userPeer?.dc;if(dc)dc.send(JSON.stringify({type:'batch-request',batchId,files:filesInfo}));});
+  log('Broadcast: '+files.length+' file(s) → '+openPeers.length+' receiver(s)','info',role);
+  toast('Files sent',files.length+' file'+(files.length>1?'s':'')+' sent to '+openPeers.length+' receiver'+(openPeers.length>1?'s':'')+'.','info');
+  if(role==='admin'){
+    flyButtonStart('aBroadcastBtn');
+    setTimeout(()=>{
+      flyButtonComplete('aBroadcastBtn');
+      setTimeout(()=>{
+        flyButtonReset('aBroadcastBtn',document.getElementById('bcastLabelDefault'));
+      },2600);
+    },820);
+  }
+}
+
+async function sendBatchSeq(peerId,batchId,role){
+  const files=role==='admin'?adminFilesQueue:userFilesQueue;
+  const jobs=role==='admin'?adminSendJobs:userSendJobs;
+  for(let fi=0;fi<files.length;fi++){
+    const job=jobs[batchId]?.[fi]?.[peerId];
+    if(!job||job.cancelled)continue;
+    await sendOneFile(peerId,batchId,fi,files[fi],job,role);
+  }
+  if(role==='admin'){adminStatSent++;renderOverview();}
+}
+
+function getDc(peerId,role){return role==='admin'?adminPeers[peerId]?.dc:userPeer?.dc;}
+
+function sendOneFile(peerId,batchId,fileIdx,file,job,role){
+  return new Promise(resolve=>{
+    naraTransferInc();
+    let settled=false;
+    const settle=()=>{if(settled)return;settled=true;naraTransferDec();};
+    const dcRef=()=>getDc(peerId,role);
+    const dc0=dcRef();
+    if(!dc0){markSendBar(peerId,batchId,fileIdx,'failed',role);settle();return resolve();}
+    dc0.send(JSON.stringify({type:'file-meta',batchId,fileIdx,name:file.name,size:file.size,mime:file.type}));
+    job.lastTs=performance.now();
+    function pump(){
+      if(job.cancelled){try{dcRef()?.send(JSON.stringify({type:'file-cancel',batchId,fileIdx}));}catch(e){}markSendBar(peerId,batchId,fileIdx,'failed',role);settle();return resolve();}
+      if(job.paused){markSendBar(peerId,batchId,fileIdx,'paused',role);setTimeout(pump,300);return;}
+      const c=dcRef();
+      if(!c||c.readyState!=='open'){markSendBar(peerId,batchId,fileIdx,'paused',role);setTimeout(pump,500);return;}
+      if(job.offset>=file.size){
+        try{c.send(JSON.stringify({type:'file-end',batchId,fileIdx}));}catch(e){}
+        markSendBar(peerId,batchId,fileIdx,'done',role);
+        log('Sent to '+peerId+': '+file.name,'ok',role);
+        settle();return resolve();
+      }
+      const slice=file.slice(job.offset,job.offset+CHUNK);
+      const reader=new FileReader();
+      reader.onload=e=>{
+        const cc=dcRef();
+        if(!cc||cc.readyState!=='open'){setTimeout(pump,500);return;}
+        try{cc.send(e.target.result);}catch(err){setTimeout(pump,500);return;}
+        job.offset+=e.target.result.byteLength;
+        const now=performance.now(),dt=now-job.lastTs;
+        if(dt>200||job.offset>=file.size){
+          const speed=(job.offset-job.lastBytes)/(dt/1000||0.001);
+          job.lastTs=now;job.lastBytes=job.offset;
+          const pct=Math.round((job.offset/file.size)*100);
+          const eta=speed>0?(file.size-job.offset)/speed:0;
+          updateSendBar(peerId,batchId,fileIdx,pct,speed,eta,role);
+        }
+        if(cc.bufferedAmount>8*1024*1024)setTimeout(pump,20);else pump();
+      };
+      reader.onerror=()=>{markSendBar(peerId,batchId,fileIdx,'failed',role);settle();resolve();};
+      reader.readAsArrayBuffer(slice);
+    }
+    pump();
+  });
+}
+
+function pauseSend(pid,batchId,fi,role){const j=getJob(pid,batchId,fi,role);if(j){j.paused=true;markSendBar(pid,batchId,fi,'paused',role);}}
+function resumeSend(pid,batchId,fi,role){const j=getJob(pid,batchId,fi,role);if(j)j.paused=false;}
+function cancelSend(pid,batchId,fi,role){const j=getJob(pid,batchId,fi,role);if(j)j.cancelled=true;}
+function getJob(pid,batchId,fi,role){return(role==='admin'?adminSendJobs:userSendJobs)[batchId]?.[fi]?.[pid];}
+function markBatchFailed(pid,batchId,role){const jobs=(role==='admin'?adminSendJobs:userSendJobs)[batchId];if(!jobs)return;Object.keys(jobs).forEach(fi=>markSendBar(pid,batchId,fi,'failed',role));}
+
+function getSections(role){
+  return role==='admin'
+    ?{tabs:'aProgTabs',blocks:'aProgBlocks',section:'aProgressSection'}
+    :{tabs:'uProgTabs',blocks:'uProgBlocks',section:'uProgressSection'};
+}
+
+function buildSendProgressUI(batchId,fileNames,peerIds,role){
+  const{tabs,blocks,section}=getSections(role);
+  document.getElementById(section).classList.add('active');
+  if(role==='user')document.getElementById(section).style.display='block';
+  const tabsEl=document.getElementById(tabs);
+  const blocksEl=document.getElementById(blocks);
+  fileNames.forEach((name,fi)=>{
+    const tab=document.createElement('button');
+    tab.className='prog-tab'+(fi===0?' active':'');
+    tab.id=`ptab-${role}-${batchId}-${fi}`;
+    tab.textContent=(name.length>16?name.slice(0,14)+'…':name);
+    tab.onclick=()=>switchProgTab(role,batchId,fi);
+    tabsEl.appendChild(tab);
+    const block=document.createElement('div');
+    block.className='prog-file-block'+(fi===0?' active':'');
+    block.id=`pblock-${role}-${batchId}-${fi}`;
+    block.innerHTML=`<div style="font-size:12.5px;font-weight:600;color:var(--text-mid);margin-bottom:13px">${escHtml(name)}</div>`
+      +peerIds.map(pid=>`
+        <div class="prog-card">
+          <div class="prog-top">
+            <span class="prog-dest">→ ${pid==='admin'?'Sender':pid.slice(-6)}</span>
+            <span class="prog-pct" id="pct-send-${role}-${batchId}-${fi}-${pid}">Pending</span>
+          </div>
+          <div class="prog-bar-track"><div class="prog-bar-fill" id="pb-send-${role}-${batchId}-${fi}-${pid}"></div></div>
+          <div class="prog-bottom">
+            <span class="prog-speed" id="meta-send-${role}-${batchId}-${fi}-${pid}"></span>
+            <div class="prog-ctrl-row">
+              <button class="prog-ctrl" onclick="pauseSend('${pid}','${batchId}',${fi},'${role}')">Pause</button>
+              <button class="prog-ctrl" onclick="resumeSend('${pid}','${batchId}',${fi},'${role}')">Resume</button>
+              <button class="prog-ctrl danger" onclick="cancelSend('${pid}','${batchId}',${fi},'${role}')">Cancel</button>
+            </div>
+          </div>
+        </div>`).join('');
+    blocksEl.appendChild(block);
+  });
+  renderOverview();
+}
+
+function switchProgTab(role,batchId,fi){
+  document.querySelectorAll(`[id^="ptab-${role}-${batchId}"]`).forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll(`[id^="pblock-${role}-${batchId}"]`).forEach(b=>b.classList.remove('active'));
+  document.getElementById(`ptab-${role}-${batchId}-${fi}`)?.classList.add('active');
+  document.getElementById(`pblock-${role}-${batchId}-${fi}`)?.classList.add('active');
+}
+
+function updateSendBar(pid,batchId,fi,pct,speed,eta,role){
+  const bar=document.getElementById(`pb-send-${role}-${batchId}-${fi}-${pid}`);
+  const txt=document.getElementById(`pct-send-${role}-${batchId}-${fi}-${pid}`);
+  const meta=document.getElementById(`meta-send-${role}-${batchId}-${fi}-${pid}`);
+  if(bar)bar.style.width=pct+'%';
+  if(txt)txt.textContent=pct+'%';
+  if(meta&&speed)meta.textContent=formatBytes(speed)+'/s · '+formatEta(eta)+' left';
+}
+function markSendBar(pid,batchId,fi,state,role){
+  const bar=document.getElementById(`pb-send-${role}-${batchId}-${fi}-${pid}`);
+  const txt=document.getElementById(`pct-send-${role}-${batchId}-${fi}-${pid}`);
+  if(bar){bar.classList.remove('done','failed','paused');bar.classList.add(state);if(state==='done')bar.style.width='100%';}
+  if(txt)txt.textContent=state==='done'?'Done':state==='paused'?'Paused':'Failed';
+}
+
+function ensureRecvBar(peerId,batchId,fi,fname,size,role){
+  const{section}=getSections(role);
+  document.getElementById(section).classList.add('active');
+  if(role==='user')document.getElementById(section).style.display='block';
+  const blockId=`pblock-recv-${role}-${batchId}-${fi}`;
+  if(document.getElementById(blockId))return;
+  const{tabs,blocks}=getSections(role);
+  const tab=document.createElement('button');
+  tab.className='prog-tab active';tab.id=`ptab-recv-${role}-${batchId}-${fi}`;
+  tab.textContent=(fname.length>16?fname.slice(0,14)+'…':fname);
+  document.querySelectorAll(`#${tabs} .prog-tab`).forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll(`#${blocks} .prog-file-block`).forEach(b=>b.classList.remove('active'));
+  tab.onclick=()=>{
+    document.querySelectorAll(`#${tabs} .prog-tab`).forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll(`#${blocks} .prog-file-block`).forEach(b=>b.classList.remove('active'));
+    tab.classList.add('active');document.getElementById(blockId)?.classList.add('active');
+  };
+  document.getElementById(tabs).appendChild(tab);
+  const block=document.createElement('div');
+  block.className='prog-file-block active';block.id=blockId;
+  block.innerHTML=`<div style="font-size:12.5px;font-weight:600;color:var(--text-mid);margin-bottom:13px">${escHtml(fname)}</div>
+    <div class="prog-card">
+      <div class="prog-top">
+        <span class="prog-dest">← ${peerId==='admin'?'Sender':peerId.slice(-6)}</span>
+        <span class="prog-pct" id="pct-recv-${role}-${batchId}-${fi}">0%</span>
+      </div>
+      <div class="prog-bar-track"><div class="prog-bar-fill" id="pb-recv-${role}-${batchId}-${fi}"></div></div>
+      <div class="prog-bottom">
+        <span class="prog-speed" id="meta-recv-${role}-${batchId}-${fi}"></span>
+      </div>
+    </div>`;
+  document.getElementById(blocks).appendChild(block);
+  renderOverview();
+}
+function updateRecvBar(pid,batchId,fi,pct,speed,eta,role){
+  const bar=document.getElementById(`pb-recv-${role}-${batchId}-${fi}`);
+  const txt=document.getElementById(`pct-recv-${role}-${batchId}-${fi}`);
+  const meta=document.getElementById(`meta-recv-${role}-${batchId}-${fi}`);
+  if(bar)bar.style.width=pct+'%';if(txt)txt.textContent=pct+'%';
+  if(meta&&speed)meta.textContent=formatBytes(speed)+'/s · '+formatEta(eta)+' left';
+}
+function markRecvBar(pid,batchId,fi,state,role){
+  const bar=document.getElementById(`pb-recv-${role}-${batchId}-${fi}`);
+  const txt=document.getElementById(`pct-recv-${role}-${batchId}-${fi}`);
+  if(bar){bar.classList.add(state);bar.style.width='100%';}
+  if(txt)txt.textContent=state==='done'?'Saved ✓':'Failed';
+}
+
+function hasAdminPeers(){return Object.values(adminPeers).some(p=>p.dc?.readyState==='open');}
+
+function updateAdminDropZone(){
+  const locked=!hasAdminPeers();
+  const zone=document.getElementById('aDropZone');
+  const inp=document.getElementById('aFileInput');
+  const iconSvg=document.getElementById('aDropIconSvg');
+  const label=document.getElementById('aDropLabel');
+  const sub=document.getElementById('aDropSub');
+  const lockPath='<rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="1.75"/>';
+  const uploadPath='<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 8 12 3 7 8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 3v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>';
+  if(locked){zone.classList.add('locked');inp.disabled=true;iconSvg.innerHTML=lockPath;label.textContent='Connect a receiver first';sub.textContent='File selection unlocks when someone joins';}
+  else{zone.classList.remove('locked');inp.disabled=false;iconSvg.innerHTML=uploadPath;label.textContent='Drop files here or click to browse';sub.textContent='Any file type · Multiple files supported';}
+}
+
+function updateAdminBroadcastBtn(){
+  const btn=document.getElementById('aBroadcastBtn');
+  const sub=document.getElementById('aBroadcastSub');
+  const hasPeers=hasAdminPeers(),hasFiles=adminFilesQueue.length>0;
+  btn.disabled=!(hasPeers&&hasFiles);
+  const connCount=Object.values(adminPeers).filter(p=>p.dc?.readyState==='open').length;
+  sub.textContent=!hasFiles?'Add files to send first':!hasPeers?'Connect a receiver first':`Send ${adminFilesQueue.length} file${adminFilesQueue.length>1?'s':''} to ${connCount} receiver${connCount>1?'s':''}`;
+}
+
+function onDropZoneClick(e,role){
+  const locked=role==='admin'?!hasAdminPeers():!userPeer?.dc;
+  if(locked){e.preventDefault();e.stopPropagation();toast('Locked','Connect a receiver first.','error');}
+}
+function onDragOver(e,role){e.preventDefault();if(role==='admin'&&!hasAdminPeers())return;document.getElementById(role==='admin'?'aDropZone':'uDropZone')?.classList.add('dragover');}
+function onDragLeave(role){document.getElementById(role==='admin'?'aDropZone':'uDropZone')?.classList.remove('dragover');}
+function onDrop(e,role){e.preventDefault();document.getElementById(role==='admin'?'aDropZone':'uDropZone')?.classList.remove('dragover');addFiles(Array.from(e.dataTransfer.files),role);}
+function onFileSelected(e,role){addFiles(Array.from(e.target.files),role);e.target.value='';}
+
+function addFiles(files,role){
+  if(role==='admin'){
+    files.forEach(f=>{if(!adminFilesQueue.find(x=>x.name===f.name&&x.size===f.size))adminFilesQueue.push(f);});
+    renderAdminFileQueue();updateAdminBroadcastBtn();
+  }
+}
+function removeFile(idx,role){if(role==='admin'){adminFilesQueue.splice(idx,1);renderAdminFileQueue();updateAdminBroadcastBtn();}}
+function clearAllFiles(role){if(role==='admin'){adminFilesQueue=[];renderAdminFileQueue();updateAdminBroadcastBtn();}}
+function renderAdminFileQueue(){
+  const wrap=document.getElementById('aFileQueueWrap');
+  const qEl=document.getElementById('aFileQueue');
+  const label=document.getElementById('aFileQueueLabel');
+  if(!adminFilesQueue.length){wrap.style.display='none';return;}
+  wrap.style.display='block';
+  label.textContent=adminFilesQueue.length+' file'+(adminFilesQueue.length>1?'s':'')+' ready';
+  qEl.innerHTML='';
+  const frag=document.createDocumentFragment();
+  adminFilesQueue.forEach((f,i)=>{
+    const d=document.createElement('div');d.className='file-row';
+    d.innerHTML=`<div class="file-type">${getFileIcon(f.name)}</div>
+      <div class="file-meta"><div class="file-name">${escHtml(f.name)}</div><div class="file-size">${formatBytes(f.size)}</div></div>
+      <button class="file-remove" onclick="removeFile(${i},'admin')"><svg viewBox="0 0 24 24" fill="none"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+    frag.appendChild(d);
+  });
+  qEl.appendChild(frag);
+}
+
+function renderAdminRequests(){
+  const el=document.getElementById('requestsList');
+  const ids=Object.keys(adminRequests);
+  if(!ids.length){el.innerHTML='<div class="empty-msg">No one is waiting<br><span style="font-size:11.5px;opacity:0.5">Requests appear here</span></div>';return;}
+  const icoRadar='<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACzElEQVR4nO2ZT0hUURjFf+OoRM1of3RZuChIwiRyVSBFLVKKolV/aNeibbSLKEKXtQpaSfYHElq1EaEMyiwiSiHaVFotWpWp4GLEmDkt5g1dbzremXefz4E5cOF77537ne+89+67984kJFHJqIm7gLCoGogbVQNxo+IN1EaUNw0cBlqC4+/AMDDnXUmSz9Yo6aakjP5HRtINSQ0+NRMeJ7KtwBCwawXeR6AL+OFD1JeB9cBroN04Nwa8COIDwB7j2jiwH8iEVvb0KK9Zr8rZJTjnJM0bvCs+tH0UXy9pxijsfBHuBYM3LaluLRg4ZBQ1IammCDcpadLgHwyr72Me2GnEw0CuCDcbcApoDSvuw0CDEU878H8bcWNYcR8Gpox4mwO/xYh/hhX3YeCdEXcBqSLcNHBkmb7lwcMgTkj6YgzMW0W4tw3ep6Bv7F8hlP/um+iT1GRcb5Z0x+Kc8qHtywCSHloFLkgaC9qCde2BL12fBuol3dPK6A+4a85AoR2V9FJS1ig6K2lEUrdvPZ+rURubWbwfcJkjSkaUBlYFUezI1gG7gWZgU3BuBvgFfADmfYr5MrAdOA2cANqAumV4f8ibeAwMAJOhlUMOolZJjyTlHL4+S+GppPY4BnEtcBW4DCStazngMzABzAbnNgI7gmYvX7JAL9ATxKWhDNdpSc+tO5mTNCjpjIpv2hsDztAST+2ZpFSp9ZRafErSqCU8KmlvGTeiQ9IrK9eIpA1RGui3BK8rv8sq9x1OSuqxcvZFZeC4JXQxROF2u2TlPhaFgfeGwIDH4gvtvpF/XI5LbdfknUbyOUlbIjDQFOQuoNOln+uOzPzB6gmL97W+MAUMGsdtLp1cZ+JvRnwSWI0F1FcXkutElgTeAB1hKioBb4F9OExsrq9QlvyG/S7/ZtcoMAv0A904zsoVv5yu+H9oqgbiRtVA3KgaiBsVb+AvXwHN/7GegDUAAAAASUVORK5CYII=" alt="Connection request" style="width:65%;height:65%;object-fit:contain;display:block;">';
+  el.innerHTML=ids.map(id=>{
+    const r=adminRequests[id];
+    const elapsed=Math.round((Date.now()-r.ts)/1000);
+    return`<div class="row-card warn">
+      <div class="row-icon warn">${icoRadar}</div>
+      <div class="row-info">
+        <div class="row-name">New connection request</div>
+        <div class="row-sub">${elapsed<5?'Just now':elapsed+'s ago'}</div>
+      </div>
+      <div class="row-btns">
+        <button class="chip-accept" onclick="adminRespondRequest('${id}',true)"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Accept</button>
+        <button class="chip-reject" onclick="adminRespondRequest('${id}',false)">Decline</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Dedicated "Waiting Requests" modal for the dashboard's WAITING stat.
+// Reads the same `adminRequests` object renderAdminRequests() uses — no
+// separate/duplicate state — and re-renders itself on every accept/decline
+// so it stays live while open.
+function openWaitingRequestsModal(){
+  document.getElementById('waitingModal')?.remove();
+  const el=document.createElement('div');
+  el.id='waitingModal';el.className='modal-overlay';
+  el.addEventListener('click',e=>{if(e.target===el)closeWaitingRequestsModal();});
+  el.innerHTML=`<div class="modal-sheet" style="max-width:520px">
+    <style>
+      #waitingModalList .row-card{flex-wrap:nowrap;}
+      #waitingModalList .row-name{white-space:nowrap;}
+      #waitingModalList .row-btns{flex-wrap:nowrap;}
+      #waitingModalList .chip-accept,#waitingModalList .chip-reject{white-space:nowrap;padding:7px 12px;}
+    </style>
+    <div class="modal-eyebrow" data-i18n="waitingModal.eyebrow">Connection requests</div>
+    <div class="modal-title" data-i18n="waitingModal.title">Waiting for approval</div>
+    <div class="modal-sub" data-i18n="waitingModal.subtitle">People who want to join your session</div>
+    <div class="list" id="waitingModalList"></div>
+    <div class="modal-actions" style="margin-top:18px">
+      <button class="modal-btn close" onclick="closeWaitingRequestsModal()"><span data-i18n="legal.close">Close</span></button>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  renderWaitingRequestsModal();
+}
+
+function closeWaitingRequestsModal(){
+  document.getElementById('waitingModal')?.remove();
+}
+
+function renderWaitingRequestsModal(){
+  const el=document.getElementById('waitingModalList');
+  if(!el)return; // modal not open
+  const ids=Object.keys(adminRequests);
+  if(!ids.length){el.innerHTML='<div class="empty-msg"><span data-i18n="send.noOneWaiting">No one is waiting</span><br><span style="font-size:11.5px;opacity:0.5" data-i18n="send.requestsAppearHere">Requests appear here</span></div>';return;}
+  const icoRadar='<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  el.innerHTML=ids.map(id=>{
+    const r=adminRequests[id];
+    const elapsed=Math.round((Date.now()-r.ts)/1000);
+    return`<div class="row-card warn">
+      <div class="row-icon warn">${icoRadar}</div>
+      <div class="row-info">
+        <div class="row-name">${escHtml(r.name||('Peer · '+id.slice(-8)))}</div>
+        <div class="row-sub">${elapsed<5?'Just now':elapsed+'s ago'}</div>
+      </div>
+      <div class="row-btns">
+        <button class="chip-accept" onclick="adminRespondRequest('${id}',true)"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Accept</button>
+        <button class="chip-reject" onclick="adminRespondRequest('${id}',false)">Decline</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAdminConnectedUsers(){
+  const el=document.getElementById('connectedUsersList');
+  const ids=Object.keys(adminPeers).filter(id=>adminPeers[id].dc?.readyState==='open');
+  if(!ids.length){el.innerHTML='<div class="empty-msg">No receivers connected<br><span style="font-size:11.5px;opacity:0.5">Accept a request to get started</span></div>';return;}
+  const icoInbox='<svg viewBox="0 0 24 24" fill="none"><path d="M22 12h-6l-2 3h-4l-2-3H2" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M5.5 5 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7a2 2 0 0 0-1.8-1H7.3a2 2 0 0 0-1.8 1z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>';
+  el.innerHTML=ids.map(id=>{
+    const p=adminPeers[id];
+    const dur=p.connectedAt?Math.round((Date.now()-p.connectedAt)/1000):0;
+    return`<div class="row-card ok">
+      <div class="pulse-indicator"></div>
+      <div class="row-icon ok">${icoInbox}</div>
+      <div class="row-info">
+        <div class="row-name">Receiver · ${id.slice(-8)}</div>
+        <div class="row-sub">Connected ${dur<60?dur+'s':Math.round(dur/60)+'m'} ago</div>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="adminDisconnectUser('${id}')">Remove</button>
+    </div>`;
+  }).join('');
+}
+
+function renderAdminStats(){
+  const connCount=Object.values(adminPeers).filter(p=>p.dc?.readyState==='open').length;
+  const navBadge=document.getElementById('navConnectedBadge');
+  if(navBadge)navBadge.textContent=connCount;
+  renderOverview();
+}
+
+function renderOverview(){
+  const connCount=currentRole==='admin'?Object.values(adminPeers).filter(p=>p.dc?.readyState==='open').length:(userConnState==='connected'?1:0);
+  const pendCount=currentRole==='admin'?Object.keys(adminRequests).length:(userConnState==='requesting'||userConnState==='connecting'?1:0);
+  const sentCount=currentRole==='admin'?adminStatSent:userStatSent;
+  const c=document.getElementById('ovStatConnected');if(c)c.textContent=connCount;
+  const p=document.getElementById('ovStatPending');if(p)p.textContent=pendCount;
+  const s=document.getElementById('ovStatSent');if(s)s.textContent=sentCount;
+  const navBadge=document.getElementById('navConnectedBadge');if(navBadge)navBadge.textContent=connCount;
+  const activeCount=window.NaraTransfer?window.NaraTransfer.activeTransfers:0;
+  const tBadge=document.getElementById('navTransferBadge');
+  if(tBadge){if(activeCount>0){tBadge.style.display='inline-block';tBadge.textContent=activeCount;}else{tBadge.style.display='none';}}
+  const listEl=document.getElementById('ovTransferList');
+  const countEl=document.getElementById('ovTransferCount');
+  if(!listEl)return;
+  const rows=[];
+  const bars=document.querySelectorAll('#aProgBlocks .prog-file-block.active .prog-card, #uProgBlocks .prog-file-block.active .prog-card');
+  bars.forEach(card=>{
+    const dest=card.querySelector('.prog-dest')?.textContent||'';
+    const pct=card.querySelector('.prog-pct')?.textContent||'';
+    const fillEl=card.querySelector('.prog-bar-fill');
+    const width=fillEl?fillEl.style.width:'0%';
+    const cls=fillEl?fillEl.className:'';
+    const name=card.closest('.prog-file-block')?.querySelector('div')?.textContent||'File';
+    rows.push({dest,pct,width,cls,name});
+  });
+  if(!rows.length){listEl.innerHTML='<div class="empty-msg">No active transfers</div>';if(countEl)countEl.textContent='';return;}
+  if(countEl)countEl.textContent=rows.length;
+  listEl.innerHTML=rows.map(r=>`
+    <div class="transfer-row">
+      <div class="transfer-icon">${getFileIcon(r.name)}</div>
+      <div class="transfer-meta"><div class="transfer-name">${escHtml(r.name)}</div><div class="transfer-sub"><span class="to">${escHtml(r.dest)}</span></div></div>
+      <div class="transfer-progress">
+        <div class="prog-bar-track"><div class="prog-bar-fill ${r.cls.includes('done')?'done':r.cls.includes('failed')?'failed':r.cls.includes('paused')?'paused':''}" style="width:${r.width}"></div></div>
+        <div class="transfer-bytes"><span>${escHtml(r.pct)}</span></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderTransfersView(){
+  const sendEl=document.getElementById('tvSendBlocks');
+  const recvEl=document.getElementById('tvRecvBlocks');
+  const sendSrc=currentRole==='admin'?document.getElementById('aProgBlocks'):document.getElementById('uProgBlocks');
+  if(sendEl){
+    if(sendSrc&&sendSrc.children.length){sendEl.innerHTML='';sendEl.appendChild(sendSrc.cloneNode(true));}
+    else sendEl.innerHTML='<div class="empty-msg">Nothing sent yet this session</div>';
+  }
+  if(recvEl)recvEl.innerHTML='<div class="empty-msg">Incoming files show automatically as they arrive</div>';
+}
+
+function updateAdminRoomIdUI(){
+  const el=document.getElementById('adminRoomId');
+  el.textContent=adminRoomId||'····';
+  el.classList.toggle('loading',!adminRoomId);
+}
+function copyRoomId(){
+  if(!adminRoomId)return;
+  navigator.clipboard.writeText(adminRoomId).then(()=>toast('Copied','Session code copied to clipboard.','success'));
+}
+function regenRoomId(){
+  adminRoomId=null;updateAdminRoomIdUI();
+  wsSend({type:'set-room-id',roomId:null,hostKey:HOST_KEY});
+  toast('New code','Creating a new session code.','info');
+}
+
+function toggleManual(){
+  const toggle=document.getElementById('manualToggle');
+  const body=document.getElementById('manualBody');
+  const open=body.classList.toggle('open');
+  toggle.classList.toggle('open',open);
+}
+
+function toggleRoomExpand(){
+  const body=document.getElementById('roomExpandBody');
+  const label=document.getElementById('roomToggleLabel');
+  const btn=document.getElementById('roomToggleBtn');
+  const open=body.classList.toggle('open');
+  btn.classList.toggle('open',open);
+  const key=open?'send.hideCode':'send.showCode';
+  label.setAttribute('data-i18n',key);
+  const translated=window.t?window.t(key):null;
+  label.textContent=(translated&&translated!==key)?translated:(open?'Hide code':'Show code');
+}
+
+function setStatus(state){
+  const keys={offline:'nav.statusOffline',connecting:'nav.statusConnecting',online:'nav.statusOnline'};
+  const fallbackText={offline:'Offline',connecting:'Connecting…',online:'Online'};
+  ['gStatusDot'].forEach(id=>{const el=document.getElementById(id);if(el)el.className='dot '+state;});
+  ['gStatusText'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    const key=keys[state]||'';
+    el.setAttribute('data-i18n',key);
+    // window.t() never returns undefined — if a key is missing from every
+    // language file (including en) it falls back to the raw key path itself,
+    // e.g. "nav.statusOnline". Detect that case and use a real word instead
+    // of ever showing the key on screen.
+    const translated=window.t?window.t(key):null;
+    el.textContent=(translated&&translated!==key)?translated:(fallbackText[state]||state);
+  });
+}
+
+const LEGAL={
+  privacy:{titleKey:'legal.privacyTitle',bodyKey:'legal.privacyBody'},
+  terms:{titleKey:'legal.termsTitle',bodyKey:'legal.termsBody'},
+  contact:{titleKey:'legal.contactTitle',bodyKey:'legal.contactBody'}
+};
+function openLegal(key){
+  const d=LEGAL[key];if(!d)return;
+  document.getElementById('legalModal')?.remove();
+  const el=document.createElement('div');el.id='legalModal';el.className='modal-overlay';
+  el.onclick=e=>{if(e.target===el)el.remove();};
+  el.innerHTML=`<div class="modal-sheet"><div class="modal-title" style="margin-bottom:11px" data-i18n="${d.titleKey}"></div>
+    <p style="font-size:13px;line-height:1.85;color:var(--text-mid);margin-bottom:20px" data-i18n="${d.bodyKey}"></p>
+    <div class="modal-actions"><button class="modal-btn close" onclick="document.getElementById('legalModal').remove()"><span data-i18n="legal.close">Close</span></button></div></div>`;
+  document.body.appendChild(el);
+  if(window.applyTranslations)applyTranslations();
+}
+
+function log(msg,type,role){
+  const boxId=(role||currentRole)==='user'?'uLogBox':'aLogBox';
+  const box=document.getElementById(boxId);if(!box)return;
+  const ts=new Date().toLocaleTimeString('en-US',{hour12:false});
+  const cls=type==='ok'?'log-ok':type==='err'?'log-err':'log-info';
+  const line=document.createElement('span');line.className='log-line';
+  line.innerHTML=`<span class="log-ts">${ts}</span><span class="${cls}">${escHtml(msg)}</span>`;
+  box.appendChild(line);
+  if(box.children.length>150)box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+
+function toast(title,body,type){
+  const icons={
+    success:'<svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    error:'<svg viewBox="0 0 24 24" fill="none"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    info:'<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+  };
+  const el=document.createElement('div');el.className='toast '+type;
+  el.innerHTML=`<div class="toast-icon">${icons[type]||''}</div>
+    <div><div class="toast-title">${escHtml(title)}</div><div class="toast-body">${escHtml(body)}</div></div>`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(()=>{
+    el.style.cssText='opacity:0;transform:translateX(16px) scale(0.96);transition:all 0.22s ease';
+    setTimeout(()=>el.remove(),230);
+  },4200);
+}
+
+function getDeviceInfo(){
+  const ua=navigator.userAgent;
+  const mob=/Mobi|Android|iPhone|iPad/i.test(ua);
+  let browser='Browser';
+  if(/Edg\//.test(ua))browser='Edge';
+  else if(/Chrome\//.test(ua)&&!/Chromium/.test(ua))browser='Chrome';
+  else if(/Firefox\//.test(ua))browser='Firefox';
+  else if(/Safari\//.test(ua)&&!/Chrome/.test(ua))browser='Safari';
+  let os='Unknown';
+  if(/Windows/.test(ua))os='Windows';
+  else if(/Mac OS X/.test(ua))os='macOS';
+  else if(/Android/.test(ua))os='Android';
+  else if(/iPhone|iPad|iOS/.test(ua))os='iOS';
+  else if(/Linux/.test(ua))os='Linux';
+  return{name:os+' '+browser,deviceType:mob?'Mobile':'Desktop',browser,os};
+}
+function formatBytes(b){
+  if(!b||b<0)return '0 B';
+  if(b<1024)return b.toFixed(0)+' B';
+  if(b<1048576)return (b/1024).toFixed(1)+' KB';
+  if(b<1073741824)return (b/1048576).toFixed(1)+' MB';
+  return (b/1073741824).toFixed(2)+' GB';
+}
+function formatEta(s){
+  if(!s||!isFinite(s)||s<=0)return '--';
+  if(s<60)return Math.round(s)+'s';
+  if(s<3600)return Math.round(s/60)+'m '+Math.round(s%60)+'s';
+  return Math.round(s/3600)+'h '+Math.round((s%3600)/60)+'m';
+}
+function getFileIcon(n){
+  const e=(n||'').split('.').pop().toLowerCase();
+  const paths={
+    image:'<path d="M3 3h18v18H3z" stroke="currentColor" stroke-width="1.6"/><circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M21 15l-5-5-11 11" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+    film:'<rect x="2" y="2" width="20" height="20" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M7 2v20M17 2v20M2 12h20" stroke="currentColor" stroke-width="1.5"/>',
+    music:'<path d="M9 18V5l12-2v13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="16" r="3" stroke="currentColor" stroke-width="1.6"/>',
+    pdf:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><text x="6" y="17" font-size="6" font-family="Inter,sans-serif" font-weight="700" fill="currentColor">PDF</text>',
+    archive:'<rect x="2" y="4" width="20" height="5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9" stroke="currentColor" stroke-width="1.6"/><path d="M10 13h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 13h8M8 17h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    sheet:'<rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M3 9h18M9 9v12" stroke="currentColor" stroke-width="1.6"/>',
+    code:'<path d="M16 18l6-6-6-6M8 6l-6 6 6 6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>',
+    file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 2v6h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
+  };
+  const m={jpg:'image',jpeg:'image',png:'image',gif:'image',webp:'image',svg:'image',mp4:'film',mov:'film',avi:'film',mkv:'film',mp3:'music',wav:'music',flac:'music',pdf:'pdf',zip:'archive',rar:'archive',tar:'archive',gz:'archive',doc:'doc',docx:'doc',xls:'sheet',xlsx:'sheet',txt:'doc',js:'code',ts:'code',py:'code',html:'code',css:'code'};
+  return `<svg viewBox="0 0 24 24" fill="none">${paths[m[e]||'file']}</svg>`;
+}
+function escHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function wrapBcastLetters(el){
+  if(!el)return;
+  const text=el.textContent;
+  el.innerHTML='';
+  [...text].forEach((ch,i)=>{
+    const s=document.createElement('span');
+    s.textContent=ch===' '?'\u00A0':ch;
+    s.style.setProperty('--i',i);
+    el.appendChild(s);
+  });
+}
+
+function wrapLetters(el){
+  if(!el)return;
+  el.textContent=el.textContent; // plain text, no letter-span animation for the connect button
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  wrapBcastLetters(document.getElementById('bcastLabelDefault'));
+  wrapBcastLetters(document.getElementById('bcastLabelSent'));
+  wrapBcastLetters(document.getElementById('connectLabelDefault'));
+  wrapBcastLetters(document.getElementById('connectLabelSent'));
+});
+
+
+function flyButtonStart(btnId){
+  const btn=document.getElementById(btnId);
+  if(!btn)return;
+  btn.classList.remove('is-sending','is-sent');
+  void btn.offsetWidth;
+  btn.classList.add('is-sending'); // plays takeoff + contrail + label-disappear
+}
+function flyButtonComplete(btnId){
+  const btn=document.getElementById(btnId);
+  if(!btn)return;
+  btn.classList.remove('is-sending');
+  btn.classList.add('is-sent'); // plays checkmark appear + sent-label slideDown
+}
+function flyButtonReset(btnId,defaultLabelEl){
+  const btn=document.getElementById(btnId);
+  if(!btn)return;
+  btn.classList.remove('is-sending','is-sent');
+  void btn.offsetWidth;
+  if(defaultLabelEl)wrapBcastLetters(defaultLabelEl);
+}
+
+setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('active'))renderOverview();},1500);
+</script>
+<style>
+#txBtn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:900;padding:12px 18px;border-radius:24px;border:0;background:#22d3ee;color:#031317;font-weight:700;cursor:pointer}
+#txPanel{position:fixed;inset:auto 12px 72px auto;width:min(420px,calc(100vw - 24px));height:min(560px,70dvh);z-index:900;display:flex;flex-direction:column;gap:8px;padding:12px;background:#0b1118;color:#fff;border:1px solid #ffffff22;border-radius:16px}
+#txPanel[hidden]{display:none}
+#txList{flex:1;overflow-y:auto}
+.tx-item{border-bottom:1px solid #ffffff1a;padding:8px 0;font-size:13px}
+.tx-item pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;font-family:inherit}
+#txPanel button{padding:7px 10px;margin-right:6px;border-radius:8px;border:1px solid #ffffff33;background:transparent;color:#fff;cursor:pointer}
+#txInput{width:100%;box-sizing:border-box;min-height:70px;background:#000;color:#fff;border:1px solid #ffffff33;border-radius:8px;padding:8px;font-size:16px}
+</style>
+<button id="txBtn" type="button" aria-controls="txPanel">Live Text</button>
+<section id="txPanel" aria-label="Live Text" hidden>
+<div><strong>Live Text</strong> <small id="txState" role="status"></small></div>
+<div><button type="button" id="txAll">Copy all</button><button type="button" id="txWipe">Clear board</button></div>
+<div id="txList"></div>
+<textarea id="txInput" maxlength="4000" aria-label="Text to share" placeholder="Type text (Ctrl+Enter to share)"></textarea>
+<div><button type="button" id="txSend">Share</button><button type="button" id="txPaste">Paste</button><button type="button" id="txClear">Clear input</button></div>
+</section>
+<script>
+(function(){
+const $=id=>document.getElementById(id),hits={};
+let items=[];
+const host=()=>currentRole==='admin';
+const open=d=>d&&d.readyState==='open';
+const channels=()=>(host()?Object.values(adminPeers).map(p=>p.dc):[userPeer&&userPeer.dc]).filter(open);
+const put=(dc,m)=>{try{dc.send(JSON.stringify(m))}catch(e){}};
+const all=m=>channels().forEach(d=>put(d,m));
+const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Copied','Text copied.','success'),()=>toast('Permission denied','Select the text and copy it manually.','error'));
+function state(){const n=channels().length;$('txState').textContent=n?'Connected':'Not connected';$('txSend').disabled=!n&&!host();$('txWipe').hidden=!host();}
+function render(){
+  const list=$('txList');list.textContent=items.length?'':'No text yet. Connect a device, then share.';
+  for(const it of items){
+    const d=document.createElement('div');d.className='tx-item';
+    const h=document.createElement('small');h.textContent=it.name+', '+new Date(it.at).toLocaleTimeString();
+    const p=document.createElement('pre');p.textContent=it.text;
+    d.append(h,p);
+    const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;d.append(b);};
+    btn('Copy',()=>copy(it.text));
+    const mine=host()?it.owner==='host':it.mine;
+    if(mine)btn('Delete',()=>{if(host())remove(it.id);else all({type:'tx-del',id:it.id});});
+    list.append(d);
+  }
+  list.scrollTop=list.scrollHeight;state();
+}
+const wire=(it,peer)=>({type:'tx-add',item:{id:it.id,name:it.name,text:it.text,at:it.at,mine:it.owner===peer}});
+function add(text,owner){
+  if(typeof text!=='string'||!text.trim()||text.length>4000)return;
+  const it={id:crypto.randomUUID(),owner,name:owner==='host'?'Host':'Device '+String(owner).slice(0,6),text,at:Date.now()};
+  items.push(it);items=items.slice(-40);
+  for(const [pid,p] of Object.entries(adminPeers))if(open(p.dc))put(p.dc,wire(it,pid));
+  render();
+}
+function remove(id){items=items.filter(i=>i.id!==id);all({type:'tx-del',id});render();}
+const base=handleControlMsg;
+handleControlMsg=function(peer,m,role){
+  if(!m||typeof m.type!=='string'||!m.type.startsWith('tx-'))return base(peer,m,role);
+  if(role==='admin'){
+    const now=Date.now();hits[peer]=(hits[peer]||[]).filter(t=>now-t<5000);
+    if(hits[peer].push(now)>10)return;
+    if(m.type==='tx-add')add(m.text,peer);
+    if(m.type==='tx-del'&&items.some(i=>i.id===m.id&&i.owner===peer))remove(m.id);
+    return;
+  }
+  if(m.type==='tx-reset')items=[];
+  if(m.type==='tx-del')items=items.filter(i=>i.id!==m.id);
+  if(m.type==='tx-add'&&m.item&&!items.some(i=>i.id===m.item.id))items.push(m.item);
+  render();
+};
+const baseWire=wireAdminDc;
+wireAdminDc=function(id,dc){baseWire(id,dc);dc.addEventListener('open',()=>{put(dc,{type:'tx-reset'});items.forEach(i=>put(dc,wire(i,id)));state();});};
+function share(){
+  const t=$('txInput').value;if(!t.trim())return;
+  if(host())add(t,'host');else if(channels().length)all({type:'tx-add',text:t});else return toast('Not connected','Connect to a host first.','error');
+  $('txInput').value='';
+}
+$('txBtn').onclick=()=>{$('txPanel').hidden=!$('txPanel').hidden;render();};
+$('txSend').onclick=share;
+$('txInput').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))share();};
+$('txClear').onclick=()=>{$('txInput').value='';};
+$('txPaste').onclick=async()=>{try{$('txInput').value=(await navigator.clipboard.readText()).slice(0,4000);}catch(e){toast('Permission denied','Long-press or press Ctrl+V in the box.','error');}};
+$('txAll').onclick=()=>copy(items.map(i=>i.text).join('\n\n'));
+$('txWipe').onclick=()=>{items=[];all({type:'tx-reset'});render();};
+setInterval(()=>{if(!$('txPanel').hidden)state();},1000);
+setInterval(()=>{if(wsOk){wsSend({type:'ping'});clearTimeout(pongTimer);pongTimer=setTimeout(()=>{setStatus('offline');wsOk=false;connectSignaling();},10000);}},25000);
+window.addEventListener('offline',()=>setStatus('offline'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentRole){if(!wsOk&&(!ws||ws.readyState>1))onStatusClick();else wsSend({type:'ping'});}});
+window.addEventListener('online',()=>{if(currentRole&&!wsOk)onStatusClick();});
+})();
+</script>
+</body>
+</html>
