@@ -1141,6 +1141,10 @@ html{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
         </div>
       </div>
 
+      <div class="card" id="nearbyCard">
+        <div class="section-label">Nearby devices</div>
+        <div class="list" id="nearbyList"><div class="empty-msg">No receivers on your network yet.<br><span style="font-size:11.5px;opacity:0.6">Ask them to open NaraDrop and choose Receive, or share your code.</span></div></div>
+      </div>
       <div class="card" id="sendRequestsCard">
         <div class="section-label" data-i18n="send.waitingToJoin">Waiting to join</div>
         <div class="list" id="requestsList"><div class="empty-msg"><span data-i18n="send.noOneWaiting">No one is waiting</span><br><span style="font-size:11.5px;opacity:0.5" data-i18n="send.requestsAppearHere">Requests appear here</span></div></div>
@@ -1216,7 +1220,7 @@ html{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
         </div>
 
         <div class="hero-title" id="heroTitle" data-i18n="receive.heroTitleReady">Ready to receive</div>
-        <div class="hero-sub" id="heroSub">Enter the code shown on the sender's screen. The sender must approve you.</div>
+        <div class="hero-sub" id="heroSub">Stay on this page: senders on your network can send you a request. Or enter a code below.</div>
         <button class="btn-connect btn-broadcast" id="connectAdminBtn" style="display:none" disabled>
           <div class="fly-outline"></div>
           <div class="bcast-state bcast-state--default">
@@ -1684,7 +1688,9 @@ function naraTransferDec(){
 function ntd(){window.dispatchEvent(new CustomEvent('nara-transfer-state',{detail:{active:window.NaraTransfer.activeTransfers>0,transferCount:window.NaraTransfer.activeTransfers}}));}
 
 function chooseRole(role){
+  const changed=currentRole&&currentRole!==role;
   currentRole=role;
+  if(changed&&wsOk){const d=getDeviceInfo();wsSend({type:'register',name:d.name,deviceType:d.deviceType,browser:d.browser,os:d.os,role});}
   document.getElementById('roleScreen').style.display='none';
   document.getElementById('appShell').classList.add('active');
   document.getElementById('sideMeRole').textContent=role==='admin'?'Sending files':'Receiving files';
@@ -1792,6 +1798,10 @@ function handleSig(msg){
   if(msg.type==='pong'){clearTimeout(pongTimer);return;}
   if(msg.type==='room-id'){adminRoomId=msg.roomId;updateAdminRoomIdUI();return;}
   if(msg.type==='error'&&currentRole==='user'&&!userPeer)showUserState('idle');
+  if(msg.type==='nearby'){renderNearby(msg.devices||[]);return;}
+  if(msg.type==='invite'){if(currentRole==='user'&&!userPeer)showInvite(msg.from,msg.fromName);else wsSend({type:'invite-response',to:msg.from,accepted:false});return;}
+  if(msg.type==='invite-declined'){invited.delete(msg.from);toast('Declined','The device declined your request.','error');renderNearby(lastNearby);return;}
+  if(msg.type==='connect-request'&&msg.preapproved&&invited.has(msg.from)&&currentRole==='admin'){invited.delete(msg.from);adminRespondRequest(msg.from,true);return;}
   if(msg.type==='connect-request'){if(currentRole==='admin')handleAdminIncomingRequest(msg.from,msg.fromName);return;}
   if(msg.type==='connect-response'){if(currentRole==='user')handleUserConnectResponse(msg.from,msg.accepted);return;}
   if(msg.type==='signal'){handleRtcSignal(msg.from,msg.payload);return;}
@@ -1813,6 +1823,30 @@ function handleAdminIncomingRequest(fromId,fromName){
   toast('New request','Someone wants to join your session.','info');
 }
 
+const invited=new Set();let lastNearby=[];
+function renderNearby(list){
+  lastNearby=list;const box=document.getElementById('nearbyList');if(!box)return;
+  box.textContent='';
+  if(!list.length){box.innerHTML='<div class="empty-msg">No receivers on your network yet.<br><span style="font-size:11.5px;opacity:0.6">Ask them to open NaraDrop and choose Receive, or share your code.</span></div>';return;}
+  for(const d of list){
+    const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0';
+    const n=document.createElement('span');n.textContent=d.name;
+    const b=document.createElement('button');b.className='btn btn-primary';b.style.padding='8px 16px';
+    b.textContent=invited.has(d.id)?'Request sent':'Send request';b.disabled=invited.has(d.id);
+    b.onclick=()=>{invited.add(d.id);wsSend({type:'invite',to:d.id});renderNearby(lastNearby);};
+    row.append(n,b);box.append(row);
+  }
+}
+function showInvite(from,name){
+  document.getElementById('invModal')?.remove();
+  const o=document.createElement('div');o.id='invModal';o.setAttribute('role','dialog');
+  o.style.cssText='position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#000a';
+  const c=document.createElement('div');c.style.cssText='background:#0b1118;color:#fff;border:1px solid #ffffff22;border-radius:16px;padding:20px;max-width:340px;width:calc(100% - 32px)';
+  const t=document.createElement('p');t.textContent=name+' wants to connect and send you files.';
+  const reply=ok=>{o.remove();wsSend({type:'invite-response',to:from,accepted:ok});if(ok){lastCode=null;showUserState('requesting');}};
+  const mk=(l,ok)=>{const b=document.createElement('button');b.className=ok?'btn btn-primary':'btn';b.textContent=l;b.style.marginRight='8px';b.onclick=()=>reply(ok);return b;};
+  c.append(t,mk('Accept',true),mk('Decline',false));o.append(c);document.body.append(o);
+}
 function adminRespondRequest(fromId,accepted){
   wsSend({type:'connect-response',to:fromId,accepted});
   delete adminRequests[fromId];
@@ -1862,7 +1896,7 @@ function showUserState(state){
     flyButtonReset('connectAdminBtn',defaultLabelEl);
     sub.textContent=wsOk?'Tap to send a connection request':'Connecting to server…';
     title.textContent='Ready to receive';
-    heroSub.textContent='Enter the code shown on the sender\'s screen. The sender must approve you.';
+    heroSub.textContent='Stay on this page: senders on your network can send you a request. Or enter a code below.';
   }else if(state==='requesting'){
     btn.disabled=true;
     flyButtonStart('connectAdminBtn'); // airplane flies left → right, same 0.8s travel
@@ -2692,7 +2726,7 @@ setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('act
 </style>
 <button id="txBtn" type="button" aria-controls="txPanel">Live Text</button>
 <section id="txPanel" aria-label="Live Text" hidden>
-<div><strong>Live Text</strong> <small id="txState" role="status"></small></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><span><strong>Live Text</strong> <small id="txState" role="status"></small></span><button type="button" id="txClose" aria-label="Close">✕</button></div>
 <div><button type="button" id="txAll">Copy all</button><button type="button" id="txWipe">Clear board</button></div>
 <div id="txList"></div>
 <textarea id="txInput" maxlength="4000" aria-label="Text to share" placeholder="Type text (Ctrl+Enter to share)"></textarea>
@@ -2710,7 +2744,7 @@ const all=m=>channels().forEach(d=>put(d,m));
 const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Copied','Text copied.','success'),()=>toast('Permission denied','Select the text and copy it manually.','error'));
 function state(){const n=channels().length;$('txState').textContent=n?'Connected':'Not connected';$('txSend').disabled=!n&&!host();$('txWipe').hidden=!host();}
 function render(){
-  const list=$('txList');list.textContent=items.length?'':'No text yet. Connect a device, then share.';
+  const list=$('txList');list.textContent=items.length?'':(channels().length?'No text yet. Type below and press Share.':'Live Text works between connected devices. First connect a sender and receiver, then share text here.');
   for(const it of items){
     const d=document.createElement('div');d.className='tx-item';
     const h=document.createElement('small');h.textContent=it.name+', '+new Date(it.at).toLocaleTimeString();
@@ -2755,6 +2789,7 @@ function share(){
   if(host())add(t,'host');else if(channels().length)all({type:'tx-add',text:t});else return toast('Not connected','Connect to a host first.','error');
   $('txInput').value='';
 }
+$('txClose').onclick=()=>{$('txPanel').hidden=true;};
 $('txBtn').onclick=()=>{$('txPanel').hidden=!$('txPanel').hidden;render();};
 $('txSend').onclick=share;
 $('txInput').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))share();};
