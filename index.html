@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>NaraDrop — Instant, Private File Transfer</title>
+<meta name="description" content="NaraDrop makes cross-device sharing simple. Instantly transfer files and share live text between connected devices, directly peer to peer.">
+<meta name="theme-color" content="#050508">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://naradrop.vercel.app/">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NaraDrop — Instant, Private File Transfer">
+<meta property="og:description" content="Send files and share live text between your devices, directly peer to peer.">
+<meta property="og:url" content="https://naradrop.vercel.app/">
+<meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1095,7 +1105,7 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
 <div id="appShell">
   <div class="topnav-wrap">
     <nav class="topnav" id="sidebar">
-      <div class="tn-brand"><div class="mark"><div class="spinner"><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div class="word">NaraDrop</div></div>
+      <a class="tn-brand" href="/" aria-label="NaraDrop home" style="text-decoration:none;color:inherit"><div class="mark"><div class="spinner"><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div class="word">NaraDrop</div></a>
       <div class="tn-divider"></div>
       <div class="tn-item active" data-view="overview" onclick="switchView('overview')"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.75"/></svg><span class="label" data-i18n="nav.overview">Overview</span></div>
       <div class="tn-item" data-view="connected" onclick="switchView('connected')"><svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.75"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg><span class="label" data-i18n="nav.peers">Peers</span><span class="tn-badge" id="navConnectedBadge">0</span></div>
@@ -2055,6 +2065,12 @@ function wireUserDc(dc){
 }
 
 function handleControlMsg(peerId,msg,role){
+  if(!msg||typeof msg!=='object')return;
+  if(msg.batchId!==undefined&&!/^[\w-]{1,64}$/.test(String(msg.batchId)))return;
+  if(msg.fileIdx!==undefined&&!(Number.isInteger(msg.fileIdx)&&msg.fileIdx>=0&&msg.fileIdx<10000))return;
+  if(msg.files!==undefined){if(!Array.isArray(msg.files)||msg.files.length>500)return;msg.files=msg.files.map(f=>({name:String(f&&f.name||'file').slice(0,255),size:Math.max(0,Number(f&&f.size)||0),type:String(f&&f.type||'').slice(0,100)}));}
+  if(msg.name!==undefined)msg.name=String(msg.name).slice(0,255);
+  if(msg.size!==undefined)msg.size=Math.max(0,Number(msg.size)||0);
   if(msg.type==='batch-request'){incomingBatchQueue.push({peerId,batchId:msg.batchId,files:msg.files,role});if(!batchModalOpen)showNextBatchModal();return;}
   if(msg.type==='batch-accept'){log(peerId+' accepted batch.','ok',role);sendBatchSeq(peerId,msg.batchId,role);return;}
   if(msg.type==='batch-reject'){log(peerId+' rejected the files.','err',role);markBatchFailed(peerId,msg.batchId,role);return;}
@@ -2767,7 +2783,10 @@ setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('act
 .tx-row{display:flex;gap:8px;flex-wrap:wrap}
 .tx-row .grow{flex:1}
 @media(max-width:640px){#txPanel{inset:auto 0 0 0;width:100%;height:78dvh;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
-#txInput{width:100%;box-sizing:border-box;min-height:74px;background:#000;color:#fff;border:1px solid #ffffff33;border-radius:10px;padding:10px;font-size:16px;resize:vertical}
+#txInput{width:100%;box-sizing:border-box;min-height:74px;max-height:160px;background:#000;color:#fff;border:1px solid #ffffff33;border-radius:10px;padding:10px;font-size:16px;line-height:1.4;font-family:inherit;resize:vertical}
+.tx-item pre.code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12.5px;background:#00000055;border-radius:8px;padding:8px}
+.tx-item pre.clamp{max-height:8.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
+#txPanel *:focus-visible,.tn-item:focus-visible,.role-card:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
 </style>
 <section id="txPanel" aria-label="Shared text" hidden>
 <div style="display:flex;justify-content:space-between;align-items:center"><span><strong>Shared Text</strong><br><small id="txState" role="status" style="color:#8892a6"></small></span><button type="button" id="txClose" aria-label="Close">✕</button></div>
@@ -2815,9 +2834,13 @@ function render(){
     const when=document.createElement('span');when.textContent=new Date(it.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     meta.append(who,when);
     const p=document.createElement('pre');linkify(p,it.text);
+    const nl=it.text.split('\n').length,long=it.text.length>300||nl>7;
+    if(nl>=3)p.classList.add('code');
+    if(long){p.classList.add('clamp');when.textContent+=' · '+it.text.length.toLocaleString()+' chars';}
     d.append(meta,p);
     const row=document.createElement('div');row.className='tx-row';
-    const cp=document.createElement('button');cp.type='button';cp.textContent='Copy';cp.onclick=()=>copy(it.text,cp);row.append(cp);
+    const cp=document.createElement('button');cp.type='button';cp.textContent='Copy';cp.onclick=()=>copy(it.text,cp);cp.className='pri';row.append(cp);
+    if(long){const mo=document.createElement('button');mo.type='button';mo.textContent='Show more';mo.onclick=()=>{const c=p.classList.toggle('clamp');mo.textContent=c?'Show more':'Show less';};row.append(mo);}
     if(mine){const x=document.createElement('button');x.type='button';x.textContent='Delete';x.onclick=()=>{if(host())remove(it.id);else all({type:'tx-del',id:it.id});};row.append(x);}
     d.append(row);list.append(d);
   }
@@ -2859,7 +2882,7 @@ function share(){
   const t=$('txInput').value;if(!t.trim())return;
   if(!channels().length)return toast('Not connected','Connect a device first.','error');
   if(host())add(t,'host');else all({type:'tx-add',text:t});
-  $('txInput').value='';
+  $('txInput').value='';flash($('txSend'),'Shared ✓');
 }
 $('txClose').onclick=()=>{$('txPanel').hidden=true;};
 $('txBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('txBtn').click();}};
@@ -2878,6 +2901,19 @@ setInterval(()=>{if(wsOk){wsSend({type:'ping'});clearTimeout(pongTimer);pongTime
 window.addEventListener('offline',()=>setStatus('offline'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentRole){if(!wsOk&&(!ws||ws.readyState>1))onStatusClick();else wsSend({type:'ping'});}});
 window.addEventListener('online',()=>{if(currentRole&&!wsOk)onStatusClick();});
+})();
+</script>
+<script>
+(function(){
+  var L={overview:'Overview',connected:'Connected devices',transfers:'Transfers',settings:'Settings',send:'Send',receive:'Receive'};
+  document.querySelectorAll('.tn-item').forEach(function(i){
+    if(!i.getAttribute('aria-label'))i.setAttribute('aria-label',L[i.dataset.view]||(i.textContent||'').trim()||'Menu');
+    i.setAttribute('role','button');i.tabIndex=0;
+    i.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();i.click();}});
+  });
+  var f=document.querySelector('.footer-copy'),y=String(new Date().getFullYear());
+  function fix(){if(!f)return;var t=f.firstChild;if(t&&t.nodeType===3&&/©\s*\d{4}/.test(t.nodeValue)&&t.nodeValue.indexOf(y)<0)t.nodeValue=t.nodeValue.replace(/(©\s*)\d{4}/,'$1'+y);}
+  fix();if(f)new MutationObserver(fix).observe(f,{childList:true,characterData:true,subtree:true});
 })();
 </script>
 </body>
