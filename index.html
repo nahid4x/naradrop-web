@@ -1088,6 +1088,36 @@ html{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
 window.addEventListener('error',function(e){if(e.message)show(e.message+(e.lineno?' @'+e.lineno:''))});
 window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e.reason.message||e.reason))});})();
 </script>
+<style id="peers-polish">
+/* nav tabs are buttons, not text: stops the stray highlighted letter on double-click */
+.tn-item,.tn-status,.tn-swap{user-select:none;-webkit-user-select:none;}
+/* connected peer cards follow the chosen accent color; green stays only on the live dot */
+#connectedUsersList{gap:12px;}
+#connectedUsersList .row-card.ok{
+  padding:16px 18px;border-radius:var(--r-lg);
+  background:linear-gradient(135deg,var(--accent-dim),rgba(255,255,255,0.02) 70%);
+  border-color:color-mix(in srgb,var(--accent) 32%,transparent);
+  transition:transform .3s var(--ease),border-color .3s,box-shadow .3s;
+}
+#connectedUsersList .row-card.ok:hover{
+  transform:translateY(-2px);
+  border-color:color-mix(in srgb,var(--accent) 55%,transparent);
+  box-shadow:0 18px 40px -22px var(--accent-glow);
+}
+#connectedUsersList .row-icon.ok{
+  width:46px;height:46px;border-radius:14px;
+  background:linear-gradient(150deg,var(--accent-dim),rgba(255,255,255,0.03));
+  border-color:color-mix(in srgb,var(--accent) 38%,transparent);
+  color:var(--accent-light);
+}
+#connectedUsersList .pulse-indicator{border-color:var(--bg-1)!important;}
+#connectedUsersList .row-name{font-size:14.5px;}
+#connectedUsersList .row-sub{display:flex;align-items:center;gap:6px;}
+#connectedUsersList .row-sub::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--success);box-shadow:0 0 6px var(--success);}
+/* Remove: quiet by default, red only on hover */
+#connectedUsersList .btn-danger{background:transparent;border-color:var(--border);color:var(--text-mid);}
+#connectedUsersList .btn-danger:hover{background:var(--danger-dim);border-color:rgba(242,139,139,.4);color:var(--danger);}
+</style>
 </head>
 <body>
 <div id="sceneWrap" aria-hidden="true">
@@ -2488,7 +2518,7 @@ function renderAdminConnectedUsers(){
      <div class="row-icon ok" style="font-size:20px;position:relative">${emojiOf(peerNames[id])||icoInbox}<span class="pulse-indicator" style="position:absolute;right:-3px;top:-3px;width:11px;height:11px;border:2px solid #101417"></span></div>
       <div class="row-info">
         <div class="row-name">${escHtml(plainName(peerNames[id]||'')||('Receiver · '+id.slice(-8)))}</div>
-        <div class="row-sub">Connected ${dur<60?dur+'s':Math.round(dur/60)+'m'} ago</div>
+        <div class="row-sub">Connected ${dur<5?'just now':dur<60?dur+'s ago':Math.round(dur/60)+'m ago'}</div>
       </div>
       <button class="btn btn-sm btn-danger" onclick="adminDisconnectUser('${id}')">Remove</button>
     </div>`;
@@ -2926,6 +2956,13 @@ window.addEventListener('online',()=>{if(currentRole&&!wsOk)onStatusClick();});
   function fix(){if(!f)return;var t=f.firstChild;if(t&&t.nodeType===3&&/©\s*\d{4}/.test(t.nodeValue)&&t.nodeValue.indexOf(y)<0)t.nodeValue=t.nodeValue.replace(/(©\s*)\d{4}/,'$1'+y);}
   fix();if(f)new MutationObserver(fix).observe(f,{childList:true,characterData:true,subtree:true});
 })();
+</script>
+<script>
+/* keeps "Connected … ago" fresh while the Peers page is open */
+setInterval(function(){
+  var v=document.getElementById('view-connected');
+  if(v&&v.classList.contains('active')&&typeof renderAdminConnectedUsers==='function'&&currentRole==='admin')renderAdminConnectedUsers();
+},5000);
 </script>
 </body>
 </html>
