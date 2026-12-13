@@ -2387,7 +2387,7 @@ function renderAdminRequests(){
     return`<div class="row-card warn">
       <div class="row-icon warn">${icoRadar}</div>
       <div class="row-info">
-        <div class="row-name">New connection request</div>
+       <div class="row-name">${escHtml(prettyName(r.name||'')||('Peer · '+id.slice(-8)))}</div>
         <div class="row-sub">${elapsed<5?'Just now':elapsed+'s ago'}</div>
       </div>
       <div class="row-btns">
@@ -2442,7 +2442,7 @@ function renderWaitingRequestsModal(){
     return`<div class="row-card warn">
       <div class="row-icon warn">${icoRadar}</div>
       <div class="row-info">
-        <div class="row-name">${escHtml(r.name||('Peer · '+id.slice(-8)))}</div>
+        <div class="row-name">${escHtml(prettyName(r.name||'')||('Peer · '+id.slice(-8)))}</div>
         <div class="row-sub">${elapsed<5?'Just now':elapsed+'s ago'}</div>
       </div>
       <div class="row-btns">
