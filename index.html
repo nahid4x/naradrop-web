@@ -1129,7 +1129,7 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
       <div class="tn-item" id="navMain" data-view="send" onclick="switchView(this.dataset.view)"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="label">Send</span></div>
       <div class="tn-item" data-view="connected" onclick="switchView('connected')"><svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.75"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg><span class="label" data-i18n="nav.peers">Peers</span><span class="tn-badge" id="navConnectedBadge">0</span></div>
       <div class="tn-item" data-view="settings" onclick="switchView('settings')"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="label" data-i18n="nav.settings">Settings</span></div>
-      <div class="tn-item" id="txBtn" role="button" tabindex="0" aria-controls="txPanel" aria-label="Live Text"><svg viewBox="0 0 24 24" fill="none"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">Text</span><i id="txDot" style="display:none;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#22d3ee;color:#031317;font:700 10px/16px system-ui,sans-serif;text-align:center;font-style:normal"></i></div>
+      <div class="tn-item" id="txBtn" role="button" tabindex="0" aria-controls="txPanel" aria-label="Live Text"><svg viewBox="0 0 24 24" fill="none"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">Text</span><i id="txDot" style="display:none;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent-light);color:#0e0a1c;font:700 10px/16px system-ui,sans-serif;text-align:center;font-style:normal"></i></div>
       <div class="tn-divider"></div>
       <div class="tn-status" id="gStatusBadge" onclick="onStatusClick()"><div class="dot offline" id="gStatusDot"></div><span id="gStatusText" data-i18n="nav.statusOffline">Offline</span></div>
       <div class="tn-swap" title="Switch role" data-i18n="nav.switchRole" data-i18n-attr="title" onclick="switchRole()"><svg viewBox="0 0 24 24" fill="none"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -2756,12 +2756,24 @@ setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('act
 .tx-item .tx-more{background:none;border:none;color:#67e8f9;padding:0;margin:-2px 0 8px;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .tx-item pre.clamp{max-height:8.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
 #txPanel *:focus-visible,.tn-item:focus-visible,.role-card:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
+#txPanel{background:linear-gradient(160deg,rgba(24,20,34,0.94),rgba(9,8,14,0.94));border:1px solid var(--border-hi);border-radius:var(--r-xl);backdrop-filter:blur(36px) saturate(1.5);box-shadow:var(--shadow),0 0 70px -24px var(--accent-glow);padding:18px;gap:12px;animation:modalIn 0.3s var(--ease-spring)}
+#txPanel button{border-radius:var(--r-pill);border-color:var(--border);font-weight:600;transition:background 0.2s,border-color 0.2s,transform 0.2s}
+#txPanel button:hover:not(:disabled){border-color:var(--border-hi);background:rgba(255,255,255,0.06)}
+#txPanel button.pri{background:linear-gradient(90deg,var(--accent-light),var(--accent));border-color:rgba(179,166,255,0.5);color:#0e0a1c}
+#txPanel button.pri:hover:not(:disabled){background:linear-gradient(90deg,var(--accent-light),var(--accent));transform:translateY(-1px)}
+.tx-item{border-radius:var(--r-md);background:rgba(255,255,255,0.035);border-color:var(--border)}
+.tx-item.me{background:var(--accent-dim);border-color:rgba(132,113,255,0.3)}
+.tx-item a,.tx-item .tx-more{color:var(--accent-light)}
+.tx-empty{color:var(--text-low)}
+#txInput{background:rgba(0,0,0,0.35);border:1px solid var(--border);border-radius:var(--r-md);transition:border-color 0.2s,box-shadow 0.2s}
+#txInput:focus{outline:none;border-color:rgba(132,113,255,0.6);box-shadow:0 0 0 4px var(--accent-dim)}
+@media(max-width:640px){#txPanel{border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}}
 </style>
 <section id="txPanel" aria-label="Shared text" hidden>
 <div style="display:flex;justify-content:space-between;align-items:center"><span><strong>Shared Text</strong><br><small id="txState" role="status" style="color:#8892a6"></small></span><button type="button" id="txClose" aria-label="Close">✕</button></div>
 <div class="tx-row"><button type="button" id="txAll">Copy all</button><button type="button" id="txWipe">Clear board</button></div>
 <div id="txList"></div>
-<textarea id="txInput" aria-label="Text to share" placeholder="Type or paste something to share with your connected devices"></textarea>
+<textarea id="txInput" aria-label="Text to share" placeholder="Type or paste something to share. Ctrl+Enter to send."></textarea>
 <div id="txCount" style="font-size:11.5px;color:#8892a6;text-align:right;margin-top:-4px"></div>
 <div class="tx-row"><button type="button" id="txSend" class="pri grow">Share</button><button type="button" id="txPaste">Paste</button><button type="button" id="txClear">Clear</button></div>
 </section>
@@ -2796,12 +2808,12 @@ const channels=()=>(host()?Object.values(adminPeers).map(p=>p.dc):[userPeer&&use
 const put=(dc,m)=>{try{dc.send(JSON.stringify(m))}catch(e){}};
 const all=m=>channels().forEach(d=>put(d,m));
 const nameOf=id=>names[id]||(lastNearby.find(d=>d.id===id)||{}).name||'Device';
-const flash=(b,t)=>{const o=b.textContent;b.textContent=t;setTimeout(()=>{b.textContent=o;},1200);};
+const flash=(b,t)=>{if(b.dataset.o===undefined)b.dataset.o=b.textContent;b.textContent=t;clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent=b.dataset.o;delete b.dataset.o;},1200);};
 const copy=(t,btn)=>navigator.clipboard.writeText(t).then(()=>btn?flash(btn,'Copied ✓'):toast('Copied','Text copied.','success'),()=>toast('Could not copy','Select the text and copy it manually.','error'));
 function badge(){const d=$('txDot');d.textContent=unread;d.style.display=unread?'inline-block':'none';}
 function linkify(el,text){
   for(const part of text.split(/(https?:\/\/[^\s<>"']+)/g)){
-    if(/^https?:\/\//.test(part)){const a=document.createElement('a');a.href=part;a.textContent=part;a.target='_blank';a.rel='noopener noreferrer';el.append(a);}
+    if(/^https?:\/\//.test(part)){const tail=(part.match(/[.,;:!?)\]]+$/)||[''])[0],url=tail?part.slice(0,-tail.length):part;const a=document.createElement('a');a.href=url;a.textContent=url;a.target='_blank';a.rel='noopener noreferrer';el.append(a);if(tail)el.append(document.createTextNode(tail));}
     else el.append(document.createTextNode(part));
   }
 }
@@ -2831,7 +2843,7 @@ function render(){
     if(long)when.textContent+=' · '+wordsOf(it.text).toLocaleString()+' words';
     d.append(meta,p);
     const row=document.createElement('div');row.className='tx-row';
-    const cp=document.createElement('button');cp.type='button';cp.textContent='Copy';cp.onclick=()=>copy(it.text,cp);cp.className='pri';row.append(cp);
+    const cp=document.createElement('button');cp.type='button';cp.textContent='Copy';cp.onclick=()=>copy(it.text,cp);row.append(cp);
     if(mine){const x=document.createElement('button');x.type='button';x.textContent='Delete';x.onclick=()=>{if(host())remove(it.id);else all({type:'tx-del',id:it.id});};row.append(x);}
     if(long){const mo=document.createElement('button');mo.type='button';mo.className='tx-more';const lab=()=>expanded.has(it.id)?'Show less':'Read more';mo.textContent=lab();mo.onclick=()=>{expanded.has(it.id)?expanded.delete(it.id):expanded.add(it.id);fillBody(p,it,true);mo.textContent=lab();};d.append(mo);}
     d.append(row);list.append(d);
@@ -2861,7 +2873,7 @@ handleControlMsg=function(peer,m,role){
   }
   if(m.type==='tx-reset')items=[];
   if(m.type==='tx-del')items=items.filter(i=>i.id!==m.id);
-  if(m.type==='tx-add'&&m.item&&typeof m.item.text==='string'&&m.item.text.length<=MAX_BYTES&&!items.some(i=>i.id===m.item.id)){
+  if(m.type==='tx-add'&&m.item&&typeof m.item.id==='string'&&typeof m.item.name==='string'&&typeof m.item.at==='number'&&typeof m.item.text==='string'&&m.item.text.length<=MAX_BYTES&&!items.some(i=>i.id===m.item.id)){
     items.push(m.item);
     if(!m.item.mine&&$('txPanel').hidden){unread++;badge();toast('New text','New text from the sender.','info');}
   }
@@ -2879,6 +2891,7 @@ function share(){
   $('txInput').value='';updateCount();flash($('txSend'),'Shared ✓');
 }
 $('txClose').onclick=()=>{$('txPanel').hidden=true;};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('txPanel').hidden)$('txPanel').hidden=true;});
 $('txBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('txBtn').click();}};
 $('txBtn').onclick=()=>{
   const p=$('txPanel');p.hidden=!p.hidden;
