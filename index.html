@@ -2605,6 +2605,7 @@ function getDeviceInfo(){
 // so the receiver and the sender always see the same plain name.
 const FUN_KEYS=['Banana','Potato','Lemon','Mango','Apple','Pear','Peach','Cherry','Grape','Melon','Watermelon','Orange','Pineapple','Kiwi','Coconut','Strawberry','Blueberry','Tomato','Carrot','Corn','Broccoli','Garlic','Onion','Chilli','Cucumber','Eggplant','Avocado','Mushroom','Peanut','Lettuce','Pumpkin','Olive'];
 const FUN=Object.fromEntries(FUN_KEYS.map(k=>[k,1]));
+const FUN_EMOJI={Banana:'🍌',Potato:'🥔',Lemon:'🍋',Mango:'🥭',Apple:'🍎',Pear:'🍐',Peach:'🍑',Cherry:'🍒',Grape:'🍇',Melon:'🍈',Watermelon:'🍉',Orange:'🍊',Pineapple:'🍍',Kiwi:'🥝',Coconut:'🥥',Strawberry:'🍓',Blueberry:'🫐',Tomato:'🍅',Carrot:'🥕',Corn:'🌽',Broccoli:'🥦',Garlic:'🧄',Onion:'🧅',Chilli:'🌶️',Cucumber:'🥒',Eggplant:'🍆',Avocado:'🥑',Mushroom:'🍄',Peanut:'🥜',Lettuce:'🥬',Pumpkin:'🎃',Olive:'🫒'};
 let myFun=null;
 function funName(){
   if(myFun)return myFun;
@@ -2614,7 +2615,7 @@ function funName(){
 }
 // "Banana #A2E" (server suffix) or "Banana" -> "Banana"; anything else is left alone
 const plainName=s=>String(s==null?'':s).replace(/\s#[A-Za-z0-9]{2,6}$/,'').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').trim();
-const prettyName=plainName;   // plain text, no emoji
+const prettyName=s=>{const p=plainName(s);return FUN_EMOJI[p]?FUN_EMOJI[p]+' '+p:p;};
 function renderMyName(){
   document.querySelectorAll('#view-send .view-title-row, #view-receive .view-title-row').forEach(r=>{
     let p=r.querySelector('.my-dev');if(!p){p=document.createElement('div');p.className='my-dev';r.append(p);}
