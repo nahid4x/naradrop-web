@@ -190,7 +190,8 @@ html{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
 
 /* glass card */
 .card{width:100%;border-radius:var(--r-xl);position:relative;overflow:hidden;padding:28px;background:linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.014));border:1px solid var(--border);backdrop-filter:blur(40px) saturate(1.6);box-shadow:var(--shadow);transition:transform 0.4s var(--ease),border-color 0.35s,box-shadow 0.35s;}
-.card::before{content:'';position:absolute;top:0;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.22),transparent);}
+/* removed: 1px highlight line that showed as a stripe on the card's top edge */
+.card::before{content:none;}
 .card:hover{border-color:var(--border-hi);box-shadow:var(--shadow), 0 0 70px -22px rgba(132,113,255,0.35);}
 .card-glow{position:absolute;top:-60px;right:-60px;width:220px;height:220px;border-radius:50%;pointer-events:none;opacity:0.65;background:radial-gradient(circle,var(--accent-glow) 0%,transparent 70%);filter:blur(30px);}
 .section-label{font-size:11px;font-weight:700;letter-spacing:0.12em;color:var(--accent-light);text-transform:uppercase;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;}
@@ -1118,29 +1119,6 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
 
   <div class="main-col">
 
-    <!-- OVERVIEW -->
-    <section class="view-section" id="view-overview" hidden>
-      <div class="page-hero">
-        <div class="eyebrow" data-i18n="overview.eyebrow">NaraDrop</div>
-        <h1 data-i18n="overview.heading">Fast · Secure · Peer&#8209;to&#8209;peer</h1>
-        <p data-i18n="overview.subtitle">Your files move directly between devices — nothing ever touches a server.</p>
-      </div>
-      <div class="action-pills">
-        <button class="btn btn-primary" onclick="switchView('send')"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg><span data-i18n="overview.sendFilesBtn">Send Files</span></button>
-        <button class="btn" onclick="switchView('receive')"><svg viewBox="0 0 24 24" fill="none"><path d="M5.5 5 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7a2 2 0 0 0-1.8-1H7.3a2 2 0 0 0-1.8 1z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span data-i18n="overview.receiveFilesBtn">Receive Files</span></button>
-      </div>
-      <div class="stat-row">
-        <div class="stat-tile clickable" role="button" tabindex="0" onclick="goToDashboardStat('connected')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToDashboardStat('connected');}"><div class="stat-label" data-i18n="overview.statConnected">Connected</div><div class="stat-value green" id="ovStatConnected">0</div></div>
-        <div class="stat-tile clickable" role="button" tabindex="0" onclick="goToDashboardStat('waiting')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToDashboardStat('waiting');}"><div class="stat-label" data-i18n="overview.statWaiting">Waiting</div><div class="stat-value amber" id="ovStatPending">0</div></div>
-        <div class="stat-tile clickable" role="button" tabindex="0" onclick="goToDashboardStat('sent')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToDashboardStat('sent');}"><div class="stat-label" data-i18n="overview.statFilesSent">Files sent</div><div class="stat-value blue" id="ovStatSent">0</div></div>
-      </div>
-      <div class="card">
-        <div class="card-glow"></div>
-        <div class="section-label"><span data-i18n="overview.activeTransfers">Active transfers</span> <span id="ovTransferCount" style="color:var(--text-low);text-transform:none;letter-spacing:0;font-weight:600"></span></div>
-        <div id="ovTransferList"><div class="empty-msg" data-i18n="overview.noActiveTransfers">No active transfers</div></div>
-      </div>
-    </section>
-
     <!-- SEND -->
     <section class="view-section" id="view-send">
       <div class="view-title-row"><div class="view-title" data-i18n="send.title">Send Files</div><div class="view-sub" data-i18n="send.subtitle">Broadcast files to everyone connected</div></div>
@@ -1205,7 +1183,6 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
       </div>
 
       <div class="card"><div class="log-label-row" data-i18n="send.activityLog">Activity log</div><div class="log-box" id="aLogBox"></div></div>
-</div>
     </section>
 
     <!-- RECEIVE -->
@@ -1286,7 +1263,6 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
       </div>
 
       <div class="card"><div class="log-label-row" data-i18n="receive.connectionLog">Connection log</div><div class="log-box" id="uLogBox"></div></div>
-</div>
     </section>
 
     <!-- CONNECTED -->
@@ -1297,8 +1273,6 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
         <div class="list" id="connectedUsersList"><div class="empty-msg"><span data-i18n="connected.noReceiversConnected">No receivers connected</span><br><span style="font-size:11.5px;opacity:0.5" data-i18n="connected.acceptRequestToStart">Accept a request to get started</span></div></div>
       </div>
     </section>
-
-    <!-- TRANSFERS -->
 
     <!-- SETTINGS -->
     <section class="view-section" id="view-settings">
@@ -1723,42 +1697,7 @@ function switchView(view){
   document.querySelectorAll('.tn-item').forEach(i=>i.classList.toggle('active',i.dataset.view===view));
   document.querySelectorAll('.view-section').forEach(s=>s.classList.remove('active'));
   document.getElementById('view-'+view)?.classList.add('active');
-  if(view==='overview')renderOverview();
-  if(view==='transfers')renderTransfersView();
   window.scrollTo({top:0,behavior:'smooth'});
-}
-
-// Routes the dashboard stat cards (Connected / Waiting / Files sent) to the
-// existing, already-live view that holds that data — no separate/duplicate
-// state or mock data, just navigation into the real panels.
-function goToDashboardStat(kind){
-  if(kind==='connected'){
-    // Connected peers already live in the Peers view (renderAdminConnectedUsers
-    // keeps it in sync on every connect/disconnect event).
-    switchView('connected');
-    return;
-  }
-
-  if(kind==='waiting'){
-    if(currentRole==='admin'){
-      // Admin's pending join requests are real state in `adminRequests`
-      // (same object renderAdminRequests reads). Show them in their own
-      // modal instead of routing into the Send Files view.
-      openWaitingRequestsModal();
-    }else{
-      // A receiver's own "waiting for approval" state is shown as a status
-      // banner in the Receive view, not an admin-style approval list.
-      switchView('receive');
-    }
-    return;
-  }
-
-  if(kind==='sent'){
-    // Active + completed transfers already live in the Transfers view
-    // (renderTransfersView reads the real send/receive job state).
-    switchView(currentRole==='user'?'receive':'send');
-    return;
-  }
 }
 
 function switchRole(){
@@ -1803,7 +1742,7 @@ function onStatusClick(){if(wsOk)return;reconnAttempts=0;clearTimeout(reconnTime
 
 function handleSig(msg){
   if(msg.type==='registered'&&Array.isArray(msg.iceServers)&&msg.iceServers.length)ICE=[{urls:'stun:stun.l.google.com:19302'},...msg.iceServers];
-  if(msg.type==='registered'){nearbyOk=msg.nearby!==false;try{log('Relay server for long-distance connections: '+(hasTurn()?'available':'not available'),'info');}catch(e){}if(currentRole==='admin')wsSend({type:'visibility',visible:document.getElementById('visToggle').checked});if(currentRole==='admin')renderNearby(lastNearby);
+  if(msg.type==='registered'){nearbyOk=msg.nearby!==false;if(currentRole==='admin')wsSend({type:'visibility',visible:document.getElementById('visToggle').checked});if(currentRole==='admin')renderNearby(lastNearby);
     myId=msg.id;setStatus('online');log('Online. ID: '+myId,'ok');
     if(currentRole==='admin'){
       
@@ -2004,21 +1943,12 @@ function handleRtcSignal(fromId,payload){
 }
 
 const DOWN=['failed','disconnected','closed'];
-const hasTurn=()=>ICE.some(s=>[].concat(s.urls).some(u=>/^turns?:/.test(u)));
-const failMsg=()=>hasTurn()?'Check that both devices are online, then try again.':'These two networks block direct connections and no relay server is available.';
-setInterval(()=>{
-  const now=Date.now();
-  if(userPeer){const r=userPeer;if(r.dc&&r.dc.readyState==='open')r.opened=true;r.seen=r.seen||now;
-    if(!r.opened&&!r.warned&&now-r.seen>30000&&r.pc.connectionState!=='connected'){r.warned=true;handleUserPcState('failed');}}
-  for(const id in adminPeers){const r=adminPeers[id];r.seen=r.seen||now;
-    if(!r.warned&&now-r.seen>30000&&r.pc.connectionState!=='connected'&&(!r.dc||r.dc.readyState!=='open')){r.warned=true;handleAdminPcState(id,'failed');}}
-},3000);
 function handleAdminPcState(id,state){
   const rec=adminPeers[id];if(!rec)return;
   clearTimeout(rec.grace);
   if(!DOWN.includes(state))return;
   if(state!=='closed'&&wsOk)rec.pc.createOffer({iceRestart:true}).then(o=>rec.pc.setLocalDescription(o).then(()=>sendSig(id,{kind:'offer',data:o}))).catch(()=>{});
-  rec.grace=setTimeout(()=>{if(adminPeers[id]===rec&&rec.pc.connectionState!=='connected'){if(!rec.dc||rec.dc.readyState!=='open')toast('Could not connect',failMsg(),'error');cleanupAdminPeer(id);}},state==='closed'?0:15000);
+  rec.grace=setTimeout(()=>{if(adminPeers[id]===rec&&rec.pc.connectionState!=='connected')cleanupAdminPeer(id);},state==='closed'?0:15000);
 }
 
 function handleUserPcState(state){
@@ -2028,7 +1958,7 @@ function handleUserPcState(state){
   rec.grace=setTimeout(()=>{
     if(userPeer!==rec||rec.pc.connectionState==='connected')return;
     userPeer=null;rec.pc.close();showUserState('idle');
-    toast(rec.opened?'Disconnected':'Could not connect',rec.opened?'Connection lost. Ask the sender to accept you again.':failMsg(),'error');
+    toast('Disconnected','Connection lost. The host must approve you again.','error');
     if(lastCode&&wsOk){showUserState('requesting');wsSend({type:'connect-request-to-room',roomId:lastCode});}
   },state==='closed'?0:18000);
 }
@@ -2530,53 +2460,10 @@ function renderAdminStats(){
   renderOverview();
 }
 
+// Keeps the Peers badge in the nav in sync (Overview/Transfers pages were removed).
 function renderOverview(){
   const connCount=currentRole==='admin'?Object.values(adminPeers).filter(p=>p.dc?.readyState==='open').length:(userConnState==='connected'?1:0);
-  const pendCount=currentRole==='admin'?Object.keys(adminRequests).length:(userConnState==='requesting'||userConnState==='connecting'?1:0);
-  const sentCount=currentRole==='admin'?adminStatSent:userStatSent;
-  const c=document.getElementById('ovStatConnected');if(c)c.textContent=connCount;
-  const p=document.getElementById('ovStatPending');if(p)p.textContent=pendCount;
-  const s=document.getElementById('ovStatSent');if(s)s.textContent=sentCount;
   const navBadge=document.getElementById('navConnectedBadge');if(navBadge)navBadge.textContent=connCount;
-  const activeCount=window.NaraTransfer?window.NaraTransfer.activeTransfers:0;
-  const tBadge=document.getElementById('navTransferBadge');
-  if(tBadge){if(activeCount>0){tBadge.style.display='inline-block';tBadge.textContent=activeCount;}else{tBadge.style.display='none';}}
-  const listEl=document.getElementById('ovTransferList');
-  const countEl=document.getElementById('ovTransferCount');
-  if(!listEl)return;
-  const rows=[];
-  const bars=document.querySelectorAll('#aProgBlocks .prog-file-block.active .prog-card, #uProgBlocks .prog-file-block.active .prog-card');
-  bars.forEach(card=>{
-    const dest=card.querySelector('.prog-dest')?.textContent||'';
-    const pct=card.querySelector('.prog-pct')?.textContent||'';
-    const fillEl=card.querySelector('.prog-bar-fill');
-    const width=fillEl?fillEl.style.width:'0%';
-    const cls=fillEl?fillEl.className:'';
-    const name=card.closest('.prog-file-block')?.querySelector('div')?.textContent||'File';
-    rows.push({dest,pct,width,cls,name});
-  });
-  if(!rows.length){listEl.innerHTML='<div class="empty-msg">No active transfers</div>';if(countEl)countEl.textContent='';return;}
-  if(countEl)countEl.textContent=rows.length;
-  listEl.innerHTML=rows.map(r=>`
-    <div class="transfer-row">
-      <div class="transfer-icon">${getFileIcon(r.name)}</div>
-      <div class="transfer-meta"><div class="transfer-name">${escHtml(r.name)}</div><div class="transfer-sub"><span class="to">${escHtml(r.dest)}</span></div></div>
-      <div class="transfer-progress">
-        <div class="prog-bar-track"><div class="prog-bar-fill ${r.cls.includes('done')?'done':r.cls.includes('failed')?'failed':r.cls.includes('paused')?'paused':''}" style="width:${r.width}"></div></div>
-        <div class="transfer-bytes"><span>${escHtml(r.pct)}</span></div>
-      </div>
-    </div>`).join('');
-}
-
-function renderTransfersView(){
-  const sendEl=document.getElementById('tvSendBlocks');
-  const recvEl=document.getElementById('tvRecvBlocks');
-  const sendSrc=currentRole==='admin'?document.getElementById('aProgBlocks'):document.getElementById('uProgBlocks');
-  if(sendEl){
-    if(sendSrc&&sendSrc.children.length){sendEl.innerHTML='';sendEl.appendChild(sendSrc.cloneNode(true));}
-    else sendEl.innerHTML='<div class="empty-msg">Nothing sent yet this session</div>';
-  }
-  if(recvEl)recvEl.innerHTML='<div class="empty-msg">Incoming files show automatically as they arrive</div>';
 }
 
 function updateAdminRoomIdUI(){
@@ -2771,18 +2658,6 @@ function flyButtonReset(btnId,defaultLabelEl){
 
 setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('active'))renderOverview();},1500);
 </script>
-<style id="glass">
-.card-glow{filter:none;opacity:.45}
-/* Static colour behind the panels so the frosted blur has something to refract (no animation, modest blur) */
-.bg-glow-a,.bg-glow-b{display:block;position:absolute;border-radius:50%;pointer-events:none}
-.bg-glow-a{width:62vmax;height:62vmax;left:-18vmax;top:-14vmax;background:radial-gradient(circle,rgba(112,92,255,.34),transparent 66%)}
-.bg-glow-b{width:56vmax;height:56vmax;right:-16vmax;bottom:-12vmax;background:radial-gradient(circle,rgba(34,211,238,.24),transparent 66%)}
-.bg-base{background:radial-gradient(ellipse 45% 35% at 78% 28%,rgba(120,100,255,.16),transparent 70%),radial-gradient(ellipse 40% 32% at 18% 72%,rgba(34,211,238,.12),transparent 70%),linear-gradient(180deg,var(--bg-2),var(--bg-0))}
-.card,.role-card,.stat-tile,.row-card{background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 18px 40px -22px rgba(0,0,0,.7)}
-.topnav{background:rgba(22,19,34,.55);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.role-card,.stat-tile,.row-card,.topnav{background:#14121d}}
-@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-</style>
 <style>
 #txPanel{position:fixed;inset:72px 12px auto auto;width:min(420px,calc(100vw - 24px));height:min(580px,calc(100dvh - 96px));z-index:900;display:flex;flex-direction:column;gap:10px;padding:14px;background:#0b1118;color:#fff;border:1px solid #ffffff22;border-radius:16px;box-shadow:0 20px 60px #000a}
 #txPanel[hidden]{display:none}
