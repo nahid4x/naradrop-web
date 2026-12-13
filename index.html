@@ -2482,7 +2482,7 @@ function renderAdminConnectedUsers(){
     const dur=p.connectedAt?Math.round((Date.now()-p.connectedAt)/1000):0;
     return`<div class="row-card ok">
       
-     <div class="row-icon ok" style="font-size:20px;position:relative">${emojiOf(peerNames[id])||icoInbox}<span class="pulse-indicator" style="position:absolute;right:-3px;bottom:-3px;width:11px;height:11px;border:2px solid #101417"></span></div>
+     <div class="row-icon ok" style="font-size:20px;position:relative">${emojiOf(peerNames[id])||icoInbox}<span class="pulse-indicator" style="position:absolute;right:-3px;top:-3px;width:11px;height:11px;border:2px solid #101417"></span></div>
       <div class="row-info">
         <div class="row-name">${escHtml(plainName(peerNames[id]||'')||('Receiver · '+id.slice(-8)))}</div>
         <div class="row-sub">Connected ${dur<60?dur+'s':Math.round(dur/60)+'m'} ago</div>
