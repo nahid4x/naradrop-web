@@ -1794,6 +1794,7 @@ function handleSig(msg){
     return;
   }
   if(msg.type==='pong'){clearTimeout(pongTimer);return;}
+  if(msg.type==='request-cancelled'){if(adminRequests[msg.from]){delete adminRequests[msg.from];renderAdminRequests();renderAdminStats();renderWaitingRequestsModal();}return;}
   if(msg.type==='room-id'){adminRoomId=msg.roomId;updateAdminRoomIdUI();return;}
   if(msg.type==='error'&&currentRole==='user'&&!userPeer)showUserState('idle');
   if(msg.type==='nearby'){renderNearby(msg.devices||[]);return;}
@@ -1881,7 +1882,7 @@ function userConnectByRoomId(){
   lastCode=code;showUserState('requesting');wsSend({type:'connect-request-to-room',roomId:code});
 }
 function handleUserConnectResponse(adminId,accepted){
-  if(accepted){log('Sender accepted! Establishing P2P connection…','ok','user');showUserState('connecting');startRtcAnswerer(adminId,'user');}
+  if(accepted){log('Sender accepted! Establishing P2P connection…','ok','user');showUserState('connecting');startRtcAnswerer(adminId,'user');const mine=userPeer;setTimeout(()=>{if(mine&&userPeer===mine&&mine.pc.connectionState!=='connected'){log('Could not connect within 40s.','err','user');toast('Connection failed','Could not connect to the sender. Try again.','error');try{mine.pc.close();}catch(e){}userPeer=null;showUserState('idle');}},40000);}
   else{log('Sender declined the request.','err','user');showUserState('rejected');toast('Declined','The sender declined your connection.','error');}
 }
 
@@ -1947,9 +1948,10 @@ function showUserState(state){
   renderOverview();
 }
 
+function flushIce(pc){const q=pc._q||[];pc._q=[];return Promise.all(q.map(c=>pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{})));}
 function makePc(id){
-  const pc=new RTCPeerConnection({iceServers:ICE});
-  pc.onicecandidate=e=>{if(e.candidate)sendSig(id,{kind:'candidate',data:e.candidate});};
+  const pc=new RTCPeerConnection({iceServers:ICE});pc._q=[];pc._types={};pc.oniceconnectionstatechange=()=>log('ICE: '+pc.iceConnectionState,pc.iceConnectionState==='failed'?'err':'info');pc.onicecandidateerror=e=>{if(/turn/i.test(e.url||''))log('TURN error '+e.errorCode+': '+String(e.url).split('?')[0],'err');};
+  pc.onicecandidate=e=>{if(!e.candidate){const t=Object.keys(pc._types).join(', ')||'none';log('ICE gathering done. Candidate types: '+t+(pc._types.relay?'':' (no relay candidate: TURN not reachable)'),pc._types.relay?'info':'err');return;}const m=/ typ (\w+)/.exec(e.candidate.candidate||'');if(m)pc._types[m[1]]=1;sendSig(id,{kind:'candidate',data:e.candidate});};
   return pc;
 }
 
@@ -1958,6 +1960,7 @@ function startRtcOfferer(id,role){
   const dc=pc.createDataChannel('naradrop',{ordered:true});
   if(role==='admin'){adminPeers[id]={pc,dc:null};wireAdminDc(id,dc);pc.onconnectionstatechange=()=>handleAdminPcState(id,pc.connectionState);}
   pc.createOffer().then(o=>pc.setLocalDescription(o).then(()=>sendSig(id,{kind:'offer',data:o}))).catch(e=>{log('Offer error: '+e.message,'err',role);});
+  setTimeout(()=>{const rec=adminPeers[id];if(rec&&rec.pc===pc&&pc.connectionState!=='connected'){log('Could not connect to that device within 40s.','err',role);toast('Connection failed','Could not connect to that device. Try again.','error');cleanupAdminPeer(id);}},40000);
 }
 
 function startRtcAnswerer(id,role){
@@ -1973,11 +1976,11 @@ function handleRtcSignal(fromId,payload){
       if(role==='user'){pc=makePc(fromId);userPeer={pc,dc:null};pc.ondatachannel=e=>wireUserDc(e.channel);pc.onconnectionstatechange=()=>handleUserPcState(pc.connectionState);}
       else return;
     }
-    pc.setRemoteDescription(new RTCSessionDescription(payload.data)).then(()=>pc.createAnswer()).then(a=>pc.setLocalDescription(a).then(()=>sendSig(fromId,{kind:'answer',data:a}))).catch(e=>log('Answer error: '+e.message,'err'));
+    pc.setRemoteDescription(new RTCSessionDescription(payload.data)).then(()=>flushIce(pc)).then(()=>pc.createAnswer()).then(a=>pc.setLocalDescription(a).then(()=>sendSig(fromId,{kind:'answer',data:a}))).catch(e=>log('Answer error: '+e.message,'err'));
     return;
   }
-  if(payload.kind==='answer'){if(!pc)return;pc.setRemoteDescription(new RTCSessionDescription(payload.data)).catch(e=>log('setRemote error: '+e.message,'err'));return;}
-  if(payload.kind==='candidate'){if(!pc)return;pc.addIceCandidate(new RTCIceCandidate(payload.data)).catch(()=>{});return;}
+  if(payload.kind==='answer'){if(!pc)return;pc.setRemoteDescription(new RTCSessionDescription(payload.data)).then(()=>flushIce(pc)).catch(e=>log('setRemote error: '+e.message,'err'));return;}
+  if(payload.kind==='candidate'){if(!pc)return;if(!pc.remoteDescription){(pc._q=pc._q||[]).push(payload.data);return;}pc.addIceCandidate(new RTCIceCandidate(payload.data)).catch(()=>{});return;}
 }
 
 const DOWN=['failed','disconnected','closed'];
