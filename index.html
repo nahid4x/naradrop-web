@@ -2613,7 +2613,7 @@ function funName(){
   return(myFun=v);
 }
 // "Banana #A2E" (server suffix) or "Banana" -> "Banana"; anything else is left alone
-const plainName=s=>String(s==null?'':s).replace(/\s#[A-Za-z0-9]{2,6}$/,'').trim();
+const plainName=s=>String(s==null?'':s).replace(/\s#[A-Za-z0-9]{2,6}$/,'').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').trim();
 const prettyName=plainName;   // plain text, no emoji
 function renderMyName(){
   document.querySelectorAll('#view-send .view-title-row, #view-receive .view-title-row').forEach(r=>{
