@@ -2772,17 +2772,13 @@ function flyButtonReset(btnId,defaultLabelEl){
 setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('active'))renderOverview();},1500);
 </script>
 <style id="glass">
+.card-glow{filter:none;opacity:.45}
 /* Static colour behind the panels so the frosted blur has something to refract (no animation, modest blur) */
 .bg-glow-a,.bg-glow-b{display:block;position:absolute;border-radius:50%;pointer-events:none}
 .bg-glow-a{width:62vmax;height:62vmax;left:-18vmax;top:-14vmax;background:radial-gradient(circle,rgba(112,92,255,.34),transparent 66%)}
 .bg-glow-b{width:56vmax;height:56vmax;right:-16vmax;bottom:-12vmax;background:radial-gradient(circle,rgba(34,211,238,.24),transparent 66%)}
 .bg-base{background:radial-gradient(ellipse 45% 35% at 78% 28%,rgba(120,100,255,.16),transparent 70%),radial-gradient(ellipse 40% 32% at 18% 72%,rgba(34,211,238,.12),transparent 70%),linear-gradient(180deg,var(--bg-2),var(--bg-0))}
-.card,.role-card,.stat-tile,.row-card{
-  background:radial-gradient(circle at 100% 0,rgba(132,113,255,.14),transparent 55%),linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.03)),rgba(14,12,22,.70);
-  border:1px solid rgba(255,255,255,.13);
-  -webkit-backdrop-filter:none;backdrop-filter:none;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 18px 40px -22px rgba(0,0,0,.7)}
-.card-glow{display:none}
+.card,.role-card,.stat-tile,.row-card{background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 18px 40px -22px rgba(0,0,0,.7)}
 .topnav{background:rgba(22,19,34,.55);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.role-card,.stat-tile,.row-card,.topnav{background:#14121d}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
