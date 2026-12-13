@@ -2385,9 +2385,9 @@ function renderAdminRequests(){
     const r=adminRequests[id];
     const elapsed=Math.round((Date.now()-r.ts)/1000);
     return`<div class="row-card warn">
-      <div class="row-icon warn">${icoRadar}</div>
+      <div class="row-icon warn" style="font-size:20px">${emojiOf(r.name)||icoRadar}</div>
       <div class="row-info">
-       <div class="row-name">${escHtml(prettyName(r.name||'')||('Peer · '+id.slice(-8)))}</div>
+       <div class="row-name">${escHtml(plainName(r.name||'')||('Peer · '+id.slice(-8)))}</div>
         <div class="row-sub">${elapsed<5?'Just now':elapsed+'s ago'}</div>
       </div>
       <div class="row-btns">
@@ -2440,9 +2440,9 @@ function renderWaitingRequestsModal(){
     const r=adminRequests[id];
     const elapsed=Math.round((Date.now()-r.ts)/1000);
     return`<div class="row-card warn">
-      <div class="row-icon warn">${icoRadar}</div>
+      <div class="row-icon warn" style="font-size:20px">${emojiOf(r.name)||icoRadar}</div>
       <div class="row-info">
-        <div class="row-name">${escHtml(prettyName(r.name||'')||('Peer · '+id.slice(-8)))}</div>
+        <div class="row-name">${escHtml(plainName(r.name||'')||('Peer · '+id.slice(-8)))}</div>
         <div class="row-sub">${elapsed<5?'Just now':elapsed+'s ago'}</div>
       </div>
       <div class="row-btns">
@@ -2616,6 +2616,7 @@ function funName(){
 // "Banana #A2E" (server suffix) or "Banana" -> "Banana"; anything else is left alone
 const plainName=s=>String(s==null?'':s).replace(/\s#[A-Za-z0-9]{2,6}$/,'').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').trim();
 const prettyName=s=>{const p=plainName(s);return FUN_EMOJI[p]?FUN_EMOJI[p]+' '+p:p;};
+const emojiOf=s=>FUN_EMOJI[plainName(s)]||'';
 function renderMyName(){
   document.querySelectorAll('#view-send .view-title-row, #view-receive .view-title-row').forEach(r=>{
     let p=r.querySelector('.my-dev');if(!p){p=document.createElement('div');p.className='my-dev';r.append(p);}
