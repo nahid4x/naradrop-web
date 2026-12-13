@@ -1109,6 +1109,7 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
     <nav class="topnav" id="sidebar">
       <a class="tn-brand" href="/" aria-label="NaraDrop home" style="text-decoration:none;color:inherit"><div class="mark"><div class="spinner"><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div class="word">NaraDrop</div></a>
       <div class="tn-divider"></div>
+      <div class="tn-item" id="navMain" data-view="send" onclick="switchView(this.dataset.view)"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="label">Send</span></div>
       <div class="tn-item" data-view="connected" onclick="switchView('connected')"><svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.75"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg><span class="label" data-i18n="nav.peers">Peers</span><span class="tn-badge" id="navConnectedBadge">0</span></div>
       <div class="tn-item" data-view="settings" onclick="switchView('settings')"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="label" data-i18n="nav.settings">Settings</span></div>
       <div class="tn-item" id="txBtn" role="button" tabindex="0" aria-controls="txPanel" aria-label="Live Text"><svg viewBox="0 0 24 24" fill="none"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="label">Text</span><i id="txDot" style="display:none;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#22d3ee;color:#031317;font:700 10px/16px system-ui,sans-serif;text-align:center;font-style:normal"></i></div>
@@ -1682,7 +1683,18 @@ function naraTransferDec(){
 }
 function ntd(){window.dispatchEvent(new CustomEvent('nara-transfer-state',{detail:{active:window.NaraTransfer.activeTransfers>0,transferCount:window.NaraTransfer.activeTransfers}}));}
 
+const NAV_ICON={admin:'<path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>',user:'<path d="M22 12h-6l-2 3h-4l-2-3H2" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M5.5 5 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7a2 2 0 0 0-1.8-1H7.3a2 2 0 0 0-1.8 1z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>'};
+// One tab for the page this device started in: Send for a sender, Receive for a receiver.
+function setMainTab(role){
+  const n=document.getElementById('navMain');if(!n)return;
+  const s=role==='admin';
+  n.dataset.view=s?'send':'receive';
+  n.querySelector('.label').textContent=s?'Send':'Receive';
+  n.querySelector('svg').innerHTML=NAV_ICON[role];
+  n.setAttribute('aria-label',s?'Send':'Receive');
+}
 function chooseRole(role){
+  setMainTab(role);
   const changed=currentRole&&currentRole!==role;
   currentRole=role;
   if(changed&&wsOk){const d=getDeviceInfo();wsSend({type:'register',name:d.name,deviceType:d.deviceType,browser:d.browser,os:d.os,role});}
@@ -2719,6 +2731,8 @@ setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('act
 @media(max-width:640px){#txPanel{inset:auto 0 0 0;width:100%;height:78dvh;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
 #txInput{width:100%;box-sizing:border-box;min-height:74px;max-height:160px;background:#000;color:#fff;border:1px solid #ffffff33;border-radius:10px;padding:10px;font-size:16px;line-height:1.4;font-family:inherit;resize:vertical}
 .tx-item pre.code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12.5px;background:#00000055;border-radius:8px;padding:8px}
+.tx-item pre.full{max-height:46vh;overflow:auto}
+.tx-item .tx-more{background:none;border:none;color:#67e8f9;padding:0;margin:-2px 0 8px;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .tx-item pre.clamp{max-height:8.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
 #txPanel *:focus-visible,.tn-item:focus-visible,.role-card:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
 </style>
@@ -2726,13 +2740,35 @@ setInterval(()=>{if(document.getElementById('appShell')?.classList.contains('act
 <div style="display:flex;justify-content:space-between;align-items:center"><span><strong>Shared Text</strong><br><small id="txState" role="status" style="color:#8892a6"></small></span><button type="button" id="txClose" aria-label="Close">✕</button></div>
 <div class="tx-row"><button type="button" id="txAll">Copy all</button><button type="button" id="txWipe">Clear board</button></div>
 <div id="txList"></div>
-<textarea id="txInput" maxlength="4000" aria-label="Text to share" placeholder="Type or paste something to share with your connected devices"></textarea>
+<textarea id="txInput" aria-label="Text to share" placeholder="Type or paste something to share with your connected devices"></textarea>
+<div id="txCount" style="font-size:11.5px;color:#8892a6;text-align:right;margin-top:-4px"></div>
 <div class="tx-row"><button type="button" id="txSend" class="pri grow">Share</button><button type="button" id="txPaste">Paste</button><button type="button" id="txClear">Clear</button></div>
 </section>
 <script>
 (function(){
 const $=id=>document.getElementById(id),hits={},names={};
 let items=[],unread=0;
+const MAX_WORDS=10000,MAX_BYTES=240000,KEEP_CHARS=600000,PREVIEW=300;   // 240 KB stays under the WebRTC single-message limit
+const wordsOf=t=>{const s=t.trim();return s?s.split(/\s+/).length:0;};
+const bytesOf=t=>new TextEncoder().encode(t).length;
+function checkText(t){
+  if(typeof t!=='string'||!t.trim())return 'empty';
+  if(wordsOf(t)>MAX_WORDS)return 'Too long: the limit is '+MAX_WORDS.toLocaleString()+' words per message.';
+  if(bytesOf(t)>MAX_BYTES)return 'Too large: the limit is about 240 KB of text per message.';
+  return '';
+}
+const expanded=new Set();
+function preview(t){const head=t.split('\n',6).join('\n');return(head.length>PREVIEW?head.slice(0,PREVIEW):head).trimEnd()+'…';}
+function fillBody(p,it,long){
+  const open=expanded.has(it.id);
+  p.textContent='';linkify(p,long&&!open?preview(it.text):it.text);
+  p.classList.toggle('clamp',long&&!open);p.classList.toggle('full',long&&open);
+}
+function updateCount(){
+  const t=$('txInput').value,w=wordsOf(t),c=$('txCount');
+  c.textContent=t?w.toLocaleString()+' / '+MAX_WORDS.toLocaleString()+' words':'';
+  c.style.color=checkText(t)&&t.trim()?'#f28b8b':'#8892a6';
+}
 const host=()=>currentRole==='admin';
 const open=d=>d&&d.readyState==='open';
 const channels=()=>(host()?Object.values(adminPeers).map(p=>p.dc):[userPeer&&userPeer.dc]).filter(open);
@@ -2767,24 +2803,26 @@ function render(){
     const who=document.createElement('span');who.textContent=mine?'You':it.name;
     const when=document.createElement('span');when.textContent=new Date(it.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     meta.append(who,when);
-    const p=document.createElement('pre');linkify(p,it.text);
-    const nl=it.text.split('\n').length,long=it.text.length>300||nl>7;
+    const p=document.createElement('pre');
+    const nl=it.text.split('\n').length,long=it.text.length>PREVIEW||nl>7;
     if(nl>=3)p.classList.add('code');
-    if(long){p.classList.add('clamp');when.textContent+=' · '+it.text.length.toLocaleString()+' chars';}
+    fillBody(p,it,long);
+    if(long)when.textContent+=' · '+wordsOf(it.text).toLocaleString()+' words';
     d.append(meta,p);
     const row=document.createElement('div');row.className='tx-row';
     const cp=document.createElement('button');cp.type='button';cp.textContent='Copy';cp.onclick=()=>copy(it.text,cp);cp.className='pri';row.append(cp);
-    if(long){const mo=document.createElement('button');mo.type='button';mo.textContent='Show more';mo.onclick=()=>{const c=p.classList.toggle('clamp');mo.textContent=c?'Show more':'Show less';};row.append(mo);}
     if(mine){const x=document.createElement('button');x.type='button';x.textContent='Delete';x.onclick=()=>{if(host())remove(it.id);else all({type:'tx-del',id:it.id});};row.append(x);}
+    if(long){const mo=document.createElement('button');mo.type='button';mo.className='tx-more';const lab=()=>expanded.has(it.id)?'Show less':'Read more';mo.textContent=lab();mo.onclick=()=>{expanded.has(it.id)?expanded.delete(it.id):expanded.add(it.id);fillBody(p,it,true);mo.textContent=lab();};d.append(mo);}
     d.append(row);list.append(d);
   }
   list.scrollTop=list.scrollHeight;state();
 }
 const wire=(it,peer)=>({type:'tx-add',item:{id:it.id,name:it.owner==='host'?'Sender':it.name,text:it.text,at:it.at,mine:it.owner===peer}});
 function add(text,owner){
-  if(typeof text!=='string'||!text.trim()||text.length>4000)return;
+  if(checkText(text))return;
   const it={id:crypto.randomUUID(),owner,name:owner==='host'?'You':nameOf(owner),text,at:Date.now()};
   items.push(it);items=items.slice(-40);
+  let tot=items.reduce((a,i)=>a+i.text.length,0);while(tot>KEEP_CHARS&&items.length>1)tot-=items.shift().text.length;
   for(const [pid,p] of Object.entries(adminPeers))if(open(p.dc))put(p.dc,wire(it,pid));
   if(owner!=='host'&&$('txPanel').hidden){unread++;badge();toast('New text',it.name+' shared some text.','info');}
   render();
@@ -2802,7 +2840,7 @@ handleControlMsg=function(peer,m,role){
   }
   if(m.type==='tx-reset')items=[];
   if(m.type==='tx-del')items=items.filter(i=>i.id!==m.id);
-  if(m.type==='tx-add'&&m.item&&!items.some(i=>i.id===m.item.id)){
+  if(m.type==='tx-add'&&m.item&&typeof m.item.text==='string'&&m.item.text.length<=MAX_BYTES&&!items.some(i=>i.id===m.item.id)){
     items.push(m.item);
     if(!m.item.mine&&$('txPanel').hidden){unread++;badge();toast('New text','New text from the sender.','info');}
   }
@@ -2815,8 +2853,9 @@ handleAdminIncomingRequest=function(id,name){names[id]=name;baseReq(id,name);};
 function share(){
   const t=$('txInput').value;if(!t.trim())return;
   if(!channels().length)return toast('Not connected','Connect a device first.','error');
+  const bad=checkText(t);if(bad)return toast('Can\'t share',bad,'error');
   if(host())add(t,'host');else all({type:'tx-add',text:t});
-  $('txInput').value='';flash($('txSend'),'Shared ✓');
+  $('txInput').value='';updateCount();flash($('txSend'),'Shared ✓');
 }
 $('txClose').onclick=()=>{$('txPanel').hidden=true;};
 $('txBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('txBtn').click();}};
@@ -2826,8 +2865,9 @@ $('txBtn').onclick=()=>{
 };
 $('txSend').onclick=share;
 $('txInput').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))share();};
-$('txClear').onclick=()=>{$('txInput').value='';$('txInput').focus();};
-$('txPaste').onclick=async()=>{try{const t=(await navigator.clipboard.readText()).slice(0,4000);$('txInput').value=t;}catch(e){toast('Paste blocked','Long-press the box and choose Paste.','error');}};
+$('txInput').addEventListener('input',updateCount);
+$('txClear').onclick=()=>{$('txInput').value='';updateCount();$('txInput').focus();};
+$('txPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();$('txInput').value=t;updateCount();const bad=checkText(t);if(bad&&t.trim())toast('Pasted, but too long',bad,'error');}catch(e){toast('Paste blocked','Long-press the box and choose Paste.','error');}};
 $('txAll').onclick=()=>copy(items.map(i=>i.text).join('\n\n'),$('txAll'));
 $('txWipe').onclick=()=>{items=[];all({type:'tx-reset'});render();};
 setInterval(()=>{if(!$('txPanel').hidden)state();},1000);
