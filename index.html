@@ -1027,6 +1027,23 @@ html{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
 .modal-btn.close:hover{border-color:var(--border-hi);color:var(--text-hi);}
 
 /* footer */
+.progress-section{display:none}.progress-section.active{display:block}
+.prog-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.prog-tab{font-size:11.5px;font-weight:600;padding:6px 12px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--text-mid);cursor:pointer}
+.prog-tab.active{color:#fff;border-color:rgba(132,113,255,0.45);background:var(--accent-dim)}
+.prog-file-block{display:none}.prog-file-block.active{display:block}
+.prog-card{padding:12px 14px;border-radius:var(--r-md);background:rgba(255,255,255,0.03);border:1px solid var(--border);margin-bottom:8px}
+.prog-top{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;margin-bottom:8px}
+.prog-pct{color:var(--accent-light)}
+.prog-bar-track{height:6px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden}
+.prog-bar-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent-light));transition:width 0.2s linear}
+.prog-bar-fill.done{background:var(--success)}.prog-bar-fill.failed{background:var(--danger)}.prog-bar-fill.paused{background:var(--warn)}
+.prog-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.prog-speed{font-size:11px;color:var(--text-low)}
+.prog-ctrl-row{display:flex;gap:6px}
+.prog-ctrl{font-size:11px;font-weight:600;padding:5px 11px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--text-mid);cursor:pointer}
+.prog-ctrl:hover{color:var(--text-hi);border-color:var(--border-hi)}
+.prog-ctrl.danger:hover{color:var(--danger);border-color:rgba(242,139,139,0.4)}
 .app-footer{width:100%;margin-top:20px;padding-top:22px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 20px;text-align:center;}
 .footer-copy{font-size:11.5px;color:var(--text-low);}
 .footer-copy a{color:var(--text-mid);text-decoration:none;transition:color 0.2s;}
@@ -1065,7 +1082,7 @@ html{scrollbar-width:thin;scrollbar-color:var(--accent) rgba(255,255,255,0.06);}
   *,*::before,*::after{animation-duration:0.001ms!important;animation-iteration-count:1!important;transition-duration:0.001ms!important;}
 }
 </style>
-<meta name="description" content="NaraDrop: transfer files and share live text across connected devices.">
+
 <script>
 (function(){function show(t){try{var d=document.getElementById('errBar');if(!d){d=document.createElement('div');d.id='errBar';d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#7f1d1d;color:#fff;font:12px/1.4 system-ui,sans-serif;padding:10px 12px;border-radius:10px;word-break:break-word';d.onclick=function(){d.remove()};(document.body||document.documentElement).appendChild(d)}d.textContent='Error (tap to close): '+t}catch(e){}}
 window.addEventListener('error',function(e){if(e.message)show(e.message+(e.lineno?' @'+e.lineno:''))});
@@ -1249,7 +1266,7 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
         <button class="text-toggle open" id="manualToggle" onclick="toggleManual()"><span>Enter the 4-digit session code</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="expand open" id="manualBody">
           <div class="manual-inner">
-            <input class="room-input" id="roomIdInput" placeholder="0000" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
+            <input class="room-input" id="roomIdInput" placeholder="0000" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)" onkeydown="if(event.key==='Enter')userConnectByRoomId()">
             <button class="btn btn-primary" onclick="userConnectByRoomId()" style="padding:13px 22px"><span data-i18n="receive.join">Join</span></button>
           </div>
           <div class="manual-hint">Get the 4-digit code from the sender</div>
@@ -1645,6 +1662,7 @@ const incomingBatchQueue=[];
 let batchModalOpen=false;
 
 window.NaraTransfer={activeTransfers:0};
+window.addEventListener('beforeunload',e=>{if(window.NaraTransfer.activeTransfers>0){e.preventDefault();e.returnValue='';}});
 
 // ---- ReceiverLoader state driver (decorative only — never touches the button) ----
 function setReceiverLoaderState(state){
@@ -1802,7 +1820,7 @@ function handleAdminIncomingRequest(fromId,fromName){
   adminRequests[fromId]={ts:Date.now(),name:fromName||fromId};
   renderAdminRequests();renderAdminStats();renderWaitingRequestsModal();
   log('New connection request from: '+fromId,'info','admin');
-  toast('New request','Someone wants to join your session.','info');
+  toast('New request',(plainName(fromName||'')||'Someone')+' wants to join your session.','info');
 }
 
 const invited=new Set(),reqSent=new Set();let lastNearby=[],lastSenders=[],nearbyOk=true;
@@ -1986,7 +2004,7 @@ function handleUserPcState(state){
 function wireAdminDc(id,dc){
   dc.binaryType='arraybuffer';
   if(adminPeers[id])adminPeers[id].dc=dc;
-  dc.onopen=()=>{if(adminPeers[id])adminPeers[id].connectedAt=Date.now();renderAdminConnectedUsers();renderAdminStats();updateAdminDropZone();updateAdminBroadcastBtn();log('Receiver connected: '+id,'ok','admin');toast('Receiver joined','A new receiver connected to your session.','success');};
+  dc.onopen=()=>{if(adminPeers[id])adminPeers[id].connectedAt=Date.now();renderAdminConnectedUsers();renderAdminStats();updateAdminDropZone();updateAdminBroadcastBtn();const nm=plainName(peerNames[id]||'');log('Receiver connected: '+(nm||id),'ok','admin');toast('Receiver joined',(nm||'A new receiver')+' connected to your session.','success');};
   dc.onclose=()=>cleanupAdminPeer(id);
   dc.onerror=()=>{};
   dc.onmessage=ev=>{
@@ -2001,7 +2019,7 @@ function cleanupAdminPeer(id){
   try{rec.pc?.close();}catch(e){}
   delete adminPeers[id];delete adminRecvState[id];
   renderAdminConnectedUsers();renderAdminStats();updateAdminDropZone();updateAdminBroadcastBtn();
-  log('Receiver disconnected: '+id,'err','admin');
+  log('Receiver disconnected: '+(plainName(peerNames[id]||'')||id),'err','admin');
 }
 
 function adminDisconnectUser(id){cleanupAdminPeer(id);toast('Removed','Receiver disconnected from session.','info');}
@@ -2010,7 +2028,7 @@ function wireUserDc(dc){
   dc.binaryType='arraybuffer';
   if(userPeer)userPeer.dc=dc;
   dc.onopen=()=>{showUserState('connected');document.getElementById('userTransfer').classList.add('visible');log('P2P connection established!','ok','user');toast('Connected!','You\'re now connected to the sender.','success');};
-  dc.onclose=()=>{userPeer=null;showUserState('idle');document.getElementById('userTransfer').classList.remove('visible');log('Connection closed.','err','user');};
+  dc.onclose=()=>{userPeer=null;if(userRecvState.admin){delete userRecvState.admin;naraTransferDec();}showUserState('idle');document.getElementById('userTransfer').classList.remove('visible');log('Connection closed.','err','user');if(currentRole==='user')toast('Disconnected','The sender ended the session.','info');};
   dc.onerror=()=>{};
   dc.onmessage=ev=>{
     if(typeof ev.data==='string'){let m;try{m=JSON.parse(ev.data);}catch(e){return;}handleControlMsg('admin',m,'user');}
@@ -2061,7 +2079,8 @@ function handleBinaryChunk(peerId,buf,role){
 function finishRecv(peerId,batchId,fileIdx,role){
   const rs=role==='admin'?adminRecvState:userRecvState;
   const r=rs[peerId];if(!r)return;
-  const blob=new Blob(r.chunks,{type:r.meta.mime||'application/octet-stream'});
+  if(r.meta.size&&r.received!==r.meta.size){markRecvBar(peerId,batchId,fileIdx,'failed',role);log('Incomplete file: '+r.meta.name,'err',role);toast('Incomplete file',r.meta.name+' did not fully arrive.','error');delete rs[peerId];naraTransferDec();return;}
+const blob=new Blob(r.chunks,{type:r.meta.mime||'application/octet-stream'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=r.meta.name;a.click();
   URL.revokeObjectURL(url);
@@ -2126,7 +2145,7 @@ function broadcastFiles(role){
   buildSendProgressUI(batchId,files.map(f=>f.name),openPeers,role);
   openPeers.forEach(pid=>{const dc=role==='admin'?adminPeers[pid]?.dc:userPeer?.dc;if(dc)dc.send(JSON.stringify({type:'batch-request',batchId,files:filesInfo}));});
   log('Broadcast: '+files.length+' file(s) → '+openPeers.length+' receiver(s)','info',role);
-  toast('Files sent',files.length+' file'+(files.length>1?'s':'')+' sent to '+openPeers.length+' receiver'+(openPeers.length>1?'s':'')+'.','info');
+  toast('Waiting for approval','Asked '+openPeers.length+' receiver'+(openPeers.length>1?'s':'')+' to accept '+files.length+' file'+(files.length>1?'s':'')+'.','info');
   if(role==='admin'){
     flyButtonStart('aBroadcastBtn');
     setTimeout(()=>{
@@ -2165,7 +2184,7 @@ function sendOneFile(peerId,batchId,fileIdx,file,job,role){
       if(job.cancelled){try{dcRef()?.send(JSON.stringify({type:'file-cancel',batchId,fileIdx}));}catch(e){}markSendBar(peerId,batchId,fileIdx,'failed',role);settle();return resolve();}
       if(job.paused){markSendBar(peerId,batchId,fileIdx,'paused',role);setTimeout(pump,300);return;}
       const c=dcRef();
-      if(!c||c.readyState!=='open'){markSendBar(peerId,batchId,fileIdx,'paused',role);setTimeout(pump,500);return;}
+      if(!c||c.readyState!=='open'){if(role==='admin'?!adminPeers[peerId]:!userPeer){markSendBar(peerId,batchId,fileIdx,'failed',role);settle();return resolve();}markSendBar(peerId,batchId,fileIdx,'paused',role);setTimeout(pump,500);return;}
       if(job.offset>=file.size){
         try{c.send(JSON.stringify({type:'file-end',batchId,fileIdx}));}catch(e){}
         markSendBar(peerId,batchId,fileIdx,'done',role);
@@ -2200,7 +2219,7 @@ function pauseSend(pid,batchId,fi,role){const j=getJob(pid,batchId,fi,role);if(j
 function resumeSend(pid,batchId,fi,role){const j=getJob(pid,batchId,fi,role);if(j)j.paused=false;}
 function cancelSend(pid,batchId,fi,role){const j=getJob(pid,batchId,fi,role);if(j)j.cancelled=true;}
 function getJob(pid,batchId,fi,role){return(role==='admin'?adminSendJobs:userSendJobs)[batchId]?.[fi]?.[pid];}
-function markBatchFailed(pid,batchId,role){const jobs=(role==='admin'?adminSendJobs:userSendJobs)[batchId];if(!jobs)return;Object.keys(jobs).forEach(fi=>markSendBar(pid,batchId,fi,'failed',role));}
+function markBatchFailed(pid,batchId,role){const jobs=(role==='admin'?adminSendJobs:userSendJobs)[batchId];if(!jobs)return;Object.keys(jobs).forEach(fi=>{markSendBar(pid,batchId,fi,'failed',role);const t=document.getElementById('pct-send-'+role+'-'+batchId+'-'+fi+'-'+pid);if(t)t.textContent='Declined';});}
 
 function getSections(role){
   return role==='admin'
@@ -2228,7 +2247,7 @@ function buildSendProgressUI(batchId,fileNames,peerIds,role){
       +peerIds.map(pid=>`
         <div class="prog-card">
           <div class="prog-top">
-            <span class="prog-dest">→ ${pid==='admin'?'Sender':pid.slice(-6)}</span>
+            <span class="prog-dest">→ ${pid==='admin'?'Sender':escHtml(plainName(peerNames[pid]||'')||pid.slice(-6))}</span>
             <span class="prog-pct" id="pct-send-${role}-${batchId}-${fi}-${pid}">Pending</span>
           </div>
           <div class="prog-bar-track"><div class="prog-bar-fill" id="pb-send-${role}-${batchId}-${fi}-${pid}"></div></div>
@@ -2462,8 +2481,8 @@ function renderAdminConnectedUsers(){
     const p=adminPeers[id];
     const dur=p.connectedAt?Math.round((Date.now()-p.connectedAt)/1000):0;
     return`<div class="row-card ok">
-      <div class="pulse-indicator"></div>
-     <div class="row-icon ok" style="font-size:20px">${emojiOf(peerNames[id])||icoInbox}</div>
+      
+     <div class="row-icon ok" style="font-size:20px;position:relative">${emojiOf(peerNames[id])||icoInbox}<span class="pulse-indicator" style="position:absolute;right:-3px;bottom:-3px;width:11px;height:11px;border:2px solid #101417"></span></div>
       <div class="row-info">
         <div class="row-name">${escHtml(plainName(peerNames[id]||'')||('Receiver · '+id.slice(-8)))}</div>
         <div class="row-sub">Connected ${dur<60?dur+'s':Math.round(dur/60)+'m'} ago</div>
@@ -2493,7 +2512,7 @@ function updateAdminRoomIdUI(){
 }
 function copyRoomId(){
   if(!adminRoomId)return;
-  navigator.clipboard.writeText(adminRoomId).then(()=>toast('Copied','Session code copied to clipboard.','success'));
+  navigator.clipboard.writeText(adminRoomId).then(()=>toast('Copied','Session code copied to clipboard.','success'),()=>toast('Could not copy','Select the code and copy it manually.','error'));
 }
 function regenRoomId(){
   adminRoomId=null;updateAdminRoomIdUI();
