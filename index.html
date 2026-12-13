@@ -2463,9 +2463,9 @@ function renderAdminConnectedUsers(){
     const dur=p.connectedAt?Math.round((Date.now()-p.connectedAt)/1000):0;
     return`<div class="row-card ok">
       <div class="pulse-indicator"></div>
-      <div class="row-icon ok">${icoInbox}</div>
+     <div class="row-icon ok" style="font-size:20px">${emojiOf(peerNames[id])||icoInbox}</div>
       <div class="row-info">
-        <div class="row-name">${escHtml(peerNames[id]||('Receiver · '+id.slice(-8)))}</div>
+        <div class="row-name">${escHtml(plainName(peerNames[id]||'')||('Receiver · '+id.slice(-8)))}</div>
         <div class="row-sub">Connected ${dur<60?dur+'s':Math.round(dur/60)+'m'} ago</div>
       </div>
       <button class="btn btn-sm btn-danger" onclick="adminDisconnectUser('${id}')">Remove</button>
