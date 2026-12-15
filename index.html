@@ -1154,7 +1154,7 @@ window.addEventListener('unhandledrejection',function(e){show(String(e.reason&&e
 <div id="appShell">
   <div class="topnav-wrap">
     <nav class="topnav" id="sidebar">
-      <a class="tn-brand" href="/" aria-label="NaraDrop home" style="text-decoration:none;color:inherit"><div class="mark"><div class="spinner"><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div class="word">NaraDrop</div></a>
+      <a class="tn-brand" href="/" onclick="return window.ndHome(event)" aria-label="NaraDrop home" style="text-decoration:none;color:inherit"><div class="mark"><div class="spinner"><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div class="word">NaraDrop</div></a>
       <div class="tn-divider"></div>
       <div class="tn-item" id="navMain" data-view="send" onclick="switchView(this.dataset.view)"><svg viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="label">Send</span></div>
       <div class="tn-item" data-view="connected" onclick="switchView('connected')"><svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.75"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg><span class="label" data-i18n="nav.peers">Peers</span><span class="tn-badge" id="navConnectedBadge">0</span></div>
@@ -2977,15 +2977,26 @@ function setTxt(id,t){var el=$id(id);if(el)el.textContent=t;}
 function tr(key,fb){var v=window.t?window.t(key):null;return(v&&v!==key)?v:fb;}
 
 /* 1. permanent device id (the server only ever shares a one-way hash of it) */
-var devId=null;
+var devIds={};
 window.deviceId=function(){
-  if(devId)return devId;
-  var v=lsGet(KEY_DEV);
+  /* sender keeps the original id; receiver uses its own, so two tabs of one browser can play both roles */
+  var k=(currentRole==='user')?KEY_DEV+'_recv':KEY_DEV;
+  if(devIds[k])return devIds[k];
+  var v=lsGet(k);
   if(!v||!/^[A-Za-z0-9-]{8,64}$/.test(v)){
     v=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),function(b){return b.toString(16).padStart(2,'0');}).join('');
-    lsSet(KEY_DEV,v);
+    lsSet(k,v);
   }
-  return(devId=v);
+  return(devIds[k]=v);
+};
+/* the fun name is also kept per role, so the sender and receiver of one browser look different */
+var funByRole={};
+funName=function(){
+  var r=(currentRole==='user')?'user':'admin',k=(r==='user')?'nd_funname_recv':'nd_funname';
+  if(funByRole[r])return funByRole[r];
+  var v=lsGet(k);
+  if(!FUN[v]){v=FUN_KEYS[crypto.getRandomValues(new Uint32Array(1))[0]%FUN_KEYS.length];lsSet(k,v);}
+  return(funByRole[r]=v);
 };
 /* the device name stays the same even if another device happens to have the same one */
 dedupeMyName=function(){};
@@ -3247,15 +3258,94 @@ switchRole=function(){
   return baseSwitch();
 };
 
-/* 8. coming back to the page: go straight back into the role you were using */
+/* 8. role screen is the home page: it is shown every time, so this device can be a sender or a receiver */
 var baseChoose=chooseRole;
-chooseRole=function(role){lsSet(KEY_ROLE,role);return baseChoose(role);};
-var savedRole=lsGet(KEY_ROLE);
-if(savedRole==='admin'||savedRole==='user'){
-  var rs=$id('roleScreen');if(rs)rs.style.display='none';
-  var go=function(){if(!currentRole)chooseRole(savedRole);};
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
+chooseRole=function(role){lsSet(KEY_ROLE,role);var r=baseChoose(role);applyRoleNav();return r;};
+
+window.ndHome=function(e){
+  if(e&&e.preventDefault)e.preventDefault();
+  var busy=(currentRole==='admin'&&typeof hasAdminPeers==='function'&&hasAdminPeers())||(currentRole==='user'&&ND.live());
+  if(busy&&!window.confirm('Go back to the home page? This ends your current session.'))return false;
+  if(currentRole)switchRole();
+  window.scrollTo(0,0);
+  return false;
+};
+
+/* 9. receiver: Peers tab becomes Transfers (file status) */
+ND.tx={};
+var NAV_TX_ICON='<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>';
+var peersIcon=null;
+function peersItem(){return document.querySelector('.tn-item[data-view="connected"]');}
+function ensureRxCard(){
+  if($id('ndRxCard'))return;
+  var v=$id('view-connected');if(!v)return;
+  var first=v.querySelector('.card');if(first)first.id='ndTxPeersCard';
+  var c=document.createElement('div');c.className='card';c.id='ndRxCard';c.style.display='none';
+  c.innerHTML='<div class="section-label">Received files</div><div class="list" id="ndRxList"></div>';
+  v.appendChild(c);
 }
+function applyRoleNav(){
+  ensureRxCard();
+  var it=peersItem();if(!it)return;
+  var svg=it.querySelector('svg'),lab=it.querySelector('.label');
+  if(peersIcon===null&&svg)peersIcon=svg.innerHTML;
+  var rx=currentRole==='user';
+  if(svg)svg.innerHTML=rx?NAV_TX_ICON:peersIcon;
+  if(lab){
+    if(rx){lab.removeAttribute('data-i18n');lab.textContent='Transfers';}
+    else{lab.setAttribute('data-i18n','nav.peers');lab.textContent=tr('nav.peers','Peers');}
+  }
+  var v=$id('view-connected');
+  if(v){
+    var tt=v.querySelector('.view-title'),ts=v.querySelector('.view-sub');
+    if(tt){if(rx){tt.removeAttribute('data-i18n');tt.textContent='Transfers';}else{tt.setAttribute('data-i18n','connected.title');tt.textContent=tr('connected.title','Connected');}}
+    if(ts){if(rx){ts.removeAttribute('data-i18n');ts.textContent='Files you receive in this session';}else{ts.setAttribute('data-i18n','connected.subtitle');ts.textContent=tr('connected.subtitle','Devices in your current session');}}
+    var pc=$id('ndTxPeersCard'),rc=$id('ndRxCard');
+    if(pc)pc.style.display=rx?'none':'';
+    if(rc)rc.style.display=rx?'':'none';
+  }
+  renderOverview();renderTx();
+}
+var txTimer=null;
+function renderTx(now){
+  if(!now){if(txTimer)return;txTimer=setTimeout(function(){txTimer=null;renderTx(true);},150);return;}
+  var el=$id('ndRxList');if(!el||currentRole!=='user')return;
+  var keys=Object.keys(ND.tx);
+  if(!keys.length){el.innerHTML='<div class="empty-msg">No files yet<br><span style="font-size:11.5px;opacity:0.5">Files you receive will show up here</span></div>';return;}
+  el.innerHTML=keys.slice().reverse().map(function(k){
+    var t=ND.tx[k];
+    var st=t.state==='done'?'Completed':t.state==='failed'?'Failed':'Receiving '+t.pct+'%';
+    var sub=(t.size?formatBytes(t.size)+' \u00b7 ':'')+'from '+escHtml(t.from)+(t.state==='receiving'&&t.speed?' \u00b7 '+formatBytes(t.speed)+'/s':'');
+    return '<div class="row-card'+(t.state==='done'?' ok':'')+'" style="flex-direction:column;align-items:stretch;gap:10px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:12px">'
+      +'<div class="row-info" style="min-width:0"><div class="row-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(t.name)+'</div><div class="row-sub">'+sub+'</div></div>'
+      +'<div class="prog-pct" style="flex-shrink:0">'+st+'</div></div>'
+      +'<div class="prog-bar-track"><div class="prog-bar-fill'+(t.state==='receiving'?'':' '+t.state)+'" style="width:'+(t.state==='receiving'?t.pct:100)+'%"></div></div></div>';
+  }).join('');
+}
+function txFrom(){var sv=ND.saved();var n=sv&&sv.name?prettyName(sv.name):'';return n||'Sender';}
+var baseEns=ensureRecvBar;
+ensureRecvBar=function(peerId,batchId,fi,fname,size,role){
+  if(role==='user'){var k=batchId+':'+fi;if(!ND.tx[k]){ND.tx[k]={name:fname,size:size,pct:0,speed:0,state:'receiving',from:txFrom()};renderOverview();renderTx();}}
+  return baseEns.apply(this,arguments);
+};
+var baseUpd=updateRecvBar;
+updateRecvBar=function(pid,batchId,fi,pct,speed,eta,role){
+  if(role==='user'){var t=ND.tx[batchId+':'+fi];if(t){t.pct=pct;t.speed=speed||0;renderTx();}}
+  return baseUpd.apply(this,arguments);
+};
+var baseMark=markRecvBar;
+markRecvBar=function(pid,batchId,fi,state,role){
+  if(role==='user'){var t=ND.tx[batchId+':'+fi];if(t){t.state=state==='done'?'done':'failed';t.pct=100;renderTx();}}
+  return baseMark.apply(this,arguments);
+};
+var baseOv=renderOverview;
+renderOverview=function(){
+  if(currentRole==='user'){var b=$id('navConnectedBadge');if(b)b.textContent=Object.keys(ND.tx).length;return;}
+  return baseOv.apply(this,arguments);
+};
+var baseSwitch2=switchRole;
+switchRole=function(){ND.tx={};var r=baseSwitch2();applyRoleNav();return r;};
 })();
 </script>
 </body>
