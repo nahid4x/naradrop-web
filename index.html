@@ -1745,7 +1745,7 @@ function chooseRole(role){
   setMainTab(role);
   const changed=currentRole&&currentRole!==role;
   currentRole=role;
-  if(changed&&wsOk){const d=getDeviceInfo();wsSend({type:'register',name:d.name,deviceType:d.deviceType,browser:d.browser,os:d.os,role});}
+  if(changed&&wsOk){const d=getDeviceInfo();wsSend({type:'register',deviceId:deviceId(),name:d.name,deviceType:d.deviceType,browser:d.browser,os:d.os,role});}
   document.getElementById('roleScreen').style.display='none';
   document.getElementById('appShell').classList.add('active');
   document.getElementById('sideMeRole').textContent=role==='admin'?'Sending files':'Receiving files';
@@ -1786,7 +1786,7 @@ function connectSignaling(){
     clearTimeout(openTimer);
     wsOk=true;reconnAttempts=0;setStatus('connecting');
     const d=getDeviceInfo(),role=currentRole||'user';
-    ws.send(JSON.stringify({type:'register',name:d.name,deviceType:d.deviceType,browser:d.browser,os:d.os,role}));
+    ws.send(JSON.stringify({type:'register',deviceId:deviceId(),name:d.name,deviceType:d.deviceType,browser:d.browser,os:d.os,role}));
   };
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}handleSig(m);};
   ws.onclose=()=>{wsOk=false;myId=null;setStatus('offline');if(!manualDiscon)scheduleReconn();};
@@ -1912,7 +1912,7 @@ function userConnectByRoomId(){
   lastCode=code;showUserState('requesting');wsSend({type:'connect-request-to-room',roomId:code});
 }
 function handleUserConnectResponse(adminId,accepted){
-  if(accepted){log('Sender accepted! Establishing P2P connection…','ok','user');showUserState('connecting');startRtcAnswerer(adminId,'user');const mine=userPeer;setTimeout(()=>{if(mine&&userPeer===mine&&mine.pc.connectionState!=='connected'){log('Could not connect within 40s.','err','user');toast('Connection failed','Could not connect to the sender. Try again.','error');try{mine.pc.close();}catch(e){}userPeer=null;showUserState('idle');}},40000);}
+  if(accepted){log('Sender accepted! Establishing P2P connection…','ok','user');showUserState('connecting');startRtcAnswerer(adminId,'user');const mine=userPeer;setTimeout(()=>{if(mine&&userPeer===mine&&mine.pc.connectionState!=='connected'){log('Could not connect within 40s.','err','user');toast('Connection failed','Could not connect to the sender. Try again.','error');try{mine.pc.close();}catch(e){}userPeer=null;if(window.ND)ND.onLost('timeout');else showUserState('idle');}},40000);}
   else{log('Sender declined the request.','err','user');showUserState('rejected');toast('Declined','The sender declined your connection.','error');}
 }
 
@@ -2061,7 +2061,7 @@ function wireUserDc(dc){
   dc.binaryType='arraybuffer';
   if(userPeer)userPeer.dc=dc;
   dc.onopen=()=>{showUserState('connected');document.getElementById('userTransfer').classList.add('visible');log('P2P connection established!','ok','user');toast('Connected!','You\'re now connected to the sender.','success');};
-  dc.onclose=()=>{userPeer=null;if(userRecvState.admin){delete userRecvState.admin;naraTransferDec();}showUserState('idle');document.getElementById('userTransfer').classList.remove('visible');log('Connection closed.','err','user');if(currentRole==='user')toast('Disconnected','The sender ended the session.','info');};
+  dc.onclose=()=>{userPeer=null;if(userRecvState.admin){delete userRecvState.admin;naraTransferDec();}showUserState('idle');document.getElementById('userTransfer').classList.remove('visible');log('Connection closed.','err','user');};
   dc.onerror=()=>{};
   dc.onmessage=ev=>{
     if(typeof ev.data==='string'){let m;try{m=JSON.parse(ev.data);}catch(e){return;}handleControlMsg('admin',m,'user');}
@@ -2963,6 +2963,300 @@ setInterval(function(){
   var v=document.getElementById('view-connected');
   if(v&&v.classList.contains('active')&&typeof renderAdminConnectedUsers==='function'&&currentRole==='admin')renderAdminConnectedUsers();
 },5000);
+</script>
+<script id="nd-resume">
+/* NaraDrop: permanent device identity + automatic connection recovery */
+(function(){
+var KEY_SENDER='nd_last_sender',KEY_ROLE='nd_role',KEY_DEV='nd_device_id';
+var GRACE_MS=3*60*1000,TTL_MS=24*3600*1000;
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
+function $id(i){return document.getElementById(i);}
+function setTxt(id,t){var el=$id(id);if(el)el.textContent=t;}
+function tr(key,fb){var v=window.t?window.t(key):null;return(v&&v!==key)?v:fb;}
+
+/* 1. permanent device id (the server only ever shares a one-way hash of it) */
+var devId=null;
+window.deviceId=function(){
+  if(devId)return devId;
+  var v=lsGet(KEY_DEV);
+  if(!v||!/^[A-Za-z0-9-]{8,64}$/.test(v)){
+    v=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),function(b){return b.toString(16).padStart(2,'0');}).join('');
+    lsSet(KEY_DEV,v);
+  }
+  return(devId=v);
+};
+/* the device name stays the same even if another device happens to have the same one */
+dedupeMyName=function(){};
+
+var ND=window.ND={peerDid:{},pending:null,reapprove:false,loop:{timer:null,startedAt:0,tries:0,active:false}};
+
+/* 2. the sender this receiver was last connected to (survives refresh and browser restart) */
+ND.saved=function(){try{var s=JSON.parse(lsGet(KEY_SENDER)||'null');if(s&&typeof s.did==='string'&&/^[a-f0-9]{32}$/.test(s.did)&&Date.now()-s.at<TTL_MS)return s;}catch(e){}return null;};
+ND.save=function(did,name){lsSet(KEY_SENDER,JSON.stringify({did:did,name:name||'',at:Date.now()}));};
+ND.clearSaved=function(){lsDel(KEY_SENDER);};
+ND.canResume=function(){return currentRole==='user'&&!!ND.saved();};
+ND.live=function(){return !!(userPeer&&userPeer.dc&&userPeer.dc.readyState==='open');};
+function senderLabel(){var s=ND.saved();return(s&&s.name)?s.name:'the sender';}
+
+/* closes the receiver's current P2P link without triggering any "lost" handling */
+function quietClose(){
+  var rec=userPeer;if(!rec)return;
+  userPeer=null;clearTimeout(rec.grace);
+  var dc=rec.dc;
+  if(dc){dc._quiet=true;dc.onclose=null;}
+  try{if(dc)dc.close();}catch(e){}
+  try{rec.pc.close();}catch(e){}
+  if(userRecvState.admin){delete userRecvState.admin;naraTransferDec();}
+}
+
+/* 3. receiver screen: two extra states (reconnecting / sender offline) */
+function resetBanners(){
+  var a=document.querySelector('#uStatusPending .banner-title'),b=document.querySelector('#uStatusPending .banner-desc');
+  var c=document.querySelector('#uStatusRejected .banner-title'),d=document.querySelector('#uStatusRejected .banner-desc');
+  if(a)a.textContent=tr('receive.bannerRequestSentTitle','Request sent');
+  if(b)b.textContent=tr('receive.bannerRequestSentDesc','Waiting for the sender to accept');
+  if(c)c.textContent=tr('receive.bannerDeclinedTitle','Request declined');
+  if(d)d.textContent=tr('receive.bannerDeclinedDesc','The sender declined your request. Try again or use a session code.');
+}
+var baseShow=showUserState;
+showUserState=function(state){
+  resetBanners();
+  if(state==='reconnecting'){
+    baseShow('connecting');userConnState='reconnecting';
+    setTxt('heroTitle','Reconnecting\u2026');
+    setTxt('heroSub','Restoring your connection to '+senderLabel()+'.');
+    var pt=document.querySelector('#uStatusPending .banner-title'),pd=document.querySelector('#uStatusPending .banner-desc');
+    if(pt)pt.textContent='Reconnecting';if(pd)pd.textContent='Restoring your previous connection automatically';
+    return;
+  }
+  if(state==='sender-offline'){
+    baseShow('idle');userConnState='sender-offline';
+    setReceiverLoaderState('error');
+    setTxt('heroTitle','Sender is offline');
+    setTxt('heroSub',ND.loop.active?'You are disconnected. We will reconnect automatically when '+senderLabel()+' is back online.':'You are disconnected and '+senderLabel()+' is offline. Open this page again later, or connect to another sender.');
+    var rb=$id('uStatusRejected');
+    if(rb){
+      var rt=rb.querySelector('.banner-title'),rd=rb.querySelector('.banner-desc');
+      if(rt)rt.textContent='Disconnected';
+      if(rd)rd.textContent=ND.loop.active?'Waiting for the sender to come back online':'Automatic reconnection has stopped';
+      rb.style.display='flex';
+    }
+    return;
+  }
+  baseShow(state);
+};
+
+/* 4. reconnect loop (only while the receiver has a saved sender) */
+ND.stop=function(){var L=ND.loop;clearTimeout(L.timer);L.active=false;L.tries=0;};
+ND.begin=function(fresh){
+  if(!ND.canResume())return;
+  if(ND.live()){ND.stop();return;}
+  var L=ND.loop;
+  if(fresh||!L.active){L.startedAt=Date.now();L.tries=0;}
+  L.active=true;
+  if(fresh||(userConnState!=='reconnecting'&&userConnState!=='sender-offline'))showUserState('reconnecting');
+  ND.attempt();
+};
+ND.attempt=function(){
+  var L=ND.loop;clearTimeout(L.timer);
+  if(!L.active)return;
+  if(!ND.canResume()||ND.live()){ND.stop();return;}
+  if(Date.now()-L.startedAt>GRACE_MS){ND.stop();showUserState('sender-offline');log('Sender is offline. Automatic reconnection stopped.','err','user');return;}
+  if(!wsOk||!myId){L.timer=setTimeout(ND.attempt,1500);return;}
+  if(userPeer){
+    var st=userPeer.pc&&userPeer.pc.connectionState;
+    if(st==='connecting'||st==='new'){L.timer=setTimeout(ND.attempt,2000);return;}
+    quietClose();
+  }
+  L.tries++;
+  wsSend({type:'resume',hostDid:ND.saved().did});
+  L.timer=setTimeout(ND.attempt,Math.min(15000,2500+L.tries*1500));
+};
+ND.onLost=function(reason){
+  if(currentRole!=='user')return;
+  if(userPeer)quietClose();
+  if(!ND.canResume()){
+    showUserState('idle');
+    if(reason==='p2p')toast('Connection lost','The connection could not be kept. Connect again to continue.','error');
+    return;
+  }
+  log('Connection lost. Reconnecting automatically\u2026','info','user');
+  ND.begin(true);
+};
+ND.wake=function(){
+  if(currentRole!=='user'||!ND.canResume())return;
+  if(userPeer&&!ND.live()){
+    var st=userPeer.pc&&userPeer.pc.connectionState;
+    if(st==='failed'||st==='disconnected'||st==='closed'||(userPeer.dc&&userPeer.dc.readyState==='closed'))quietClose();
+  }
+  if(ND.live()){ND.stop();return;}
+  if(userPeer)return;
+  if(userConnState==='requesting'||userConnState==='connecting')return;
+  ND.begin(true);
+};
+document.addEventListener('visibilitychange',function(){if(!document.hidden)ND.wake();});
+window.addEventListener('online',function(){ND.wake();});
+window.addEventListener('pageshow',function(e){if(e.persisted)ND.wake();});
+
+/* P2P link state: replaces the old "wait 18s then ask the sender to approve again" logic */
+handleUserPcState=function(state){
+  var rec=userPeer;if(!rec)return;
+  clearTimeout(rec.grace);
+  if(state!=='failed'&&state!=='disconnected'&&state!=='closed')return;
+  rec.grace=setTimeout(function(){
+    if(userPeer!==rec||rec.pc.connectionState==='connected')return;
+    ND.onLost('p2p');
+  },state==='closed'?0:8000);
+};
+var baseWire=wireUserDc;
+wireUserDc=function(dc){
+  baseWire(dc);
+  dc.addEventListener('open',function(){
+    if(ND.pending&&ND.pending.did)ND.save(ND.pending.did,ND.pending.name);
+    ND.stop();ND.reapprove=false;
+  });
+  dc.addEventListener('close',function(){
+    if(dc._quiet)return;
+    if(currentRole==='user'&&!userPeer)ND.onLost('dc-close');
+  });
+};
+
+/* 5. sender side: receivers that come back, and receivers that leave */
+function quietDropPeer(id){
+  var rec=adminPeers[id];if(!rec)return;
+  clearTimeout(rec.grace);
+  try{if(rec.dc){rec.dc.onclose=null;rec.dc.close();}}catch(e){}
+  try{rec.pc.close();}catch(e){}
+  delete adminPeers[id];delete adminRecvState[id];
+  renderAdminConnectedUsers();renderAdminStats();updateAdminDropZone();updateAdminBroadcastBtn();
+}
+ND.dropStale=function(did,keep){
+  if(!did)return;
+  Object.keys(adminPeers).forEach(function(pid){if(pid!==keep&&ND.peerDid[pid]===did)quietDropPeer(pid);});
+  Object.keys(adminRequests).forEach(function(pid){if(pid!==keep&&ND.peerDid[pid]===did)delete adminRequests[pid];});
+  renderAdminRequests();renderWaitingRequestsModal();
+};
+var baseRespond=adminRespondRequest;
+adminRespondRequest=function(id,accepted){
+  if(accepted&&ND.peerDid[id])ND.dropStale(ND.peerDid[id],id);
+  return baseRespond(id,accepted);
+};
+var baseRemove=adminDisconnectUser;
+adminDisconnectUser=function(id){
+  wsSend({type:'end-peer',to:id,did:ND.peerDid[id]}); /* intentional: that receiver must not reconnect */
+  return baseRemove(id);
+};
+
+/* 6. signaling messages */
+var baseSig=handleSig;
+handleSig=function(msg){
+  if(!msg||typeof msg.type!=='string')return baseSig(msg);
+  var saved=ND.saved(),t=msg.type;
+  if(t==='connect-request'&&msg.did&&msg.from)ND.peerDid[msg.from]=msg.did;
+  if(t==='peer-resumed'&&currentRole==='admin'){
+    ND.peerDid[msg.from]=msg.did;
+    var pn=(typeof prettyName==='function'?prettyName(msg.fromName||''):'')||'A receiver';
+    peerNames[msg.from]=pn;
+    ND.dropStale(msg.did,msg.from);
+    log('Receiver reconnected: '+(plainName(pn)||msg.from),'ok','admin');
+    startRtcOfferer(msg.from,'admin');
+    return;
+  }
+  if(t==='peer-left'&&currentRole==='admin'){
+    quietDropPeer(msg.from);
+    log('Receiver left: '+(plainName(peerNames[msg.from]||'')||msg.from),'info','admin');
+    return;
+  }
+  if(currentRole==='user'){
+    if(t==='connect-response'&&msg.accepted===true){
+      ND.stop();ND.reapprove=false;
+      if(userPeer)quietClose(); /* a new/restored link replaces the old one */
+      if(saved&&msg.did&&saved.did!==msg.did)wsSend({type:'leave',hostDid:saved.did}); /* new sender replaces the old relationship */
+      if(msg.did){
+        var nn=(typeof prettyName==='function'?prettyName(msg.fromName||''):'')||(saved&&saved.did===msg.did?saved.name:'Sender');
+        ND.pending={did:msg.did,name:nn};
+      }
+    }
+    if(t==='connect-response'&&msg.accepted===false&&ND.reapprove){ND.reapprove=false;ND.clearSaved();}
+    if(t==='sender-offline'){
+      if(saved&&msg.did===saved.did&&!ND.live()&&!ND.loop.active)ND.begin(true);
+      return;
+    }
+    if(t==='sender-ended'){
+      if(saved&&msg.did===saved.did){
+        ND.stop();ND.clearSaved();quietClose();showUserState('idle');
+        toast('Disconnected','The sender ended the session.','info');
+        log('The sender ended the session.','err','user');
+      }else if(userConnState==='requesting'){showUserState('idle');}
+      return;
+    }
+    if(t==='resume-failed'){
+      if(msg.reason==='host-offline'){if(ND.loop.active)showUserState('sender-offline');}
+      else if(msg.reason==='needs-approval'){
+        ND.stop();ND.reapprove=true;showUserState('requesting');
+        toast('Waiting for approval','The sender needs to approve you again.','info');
+      }else if(msg.reason==='ended'){
+        ND.stop();ND.clearSaved();quietClose();showUserState('idle');
+        toast('Disconnected','The sender ended the session.','info');
+      }
+      return; /* busy / rate-limited: the next poll tries again */
+    }
+  }
+  var r=baseSig(msg);
+  if(t==='registered'&&currentRole==='user'&&ND.canResume()&&!ND.live()&&!userPeer&&(userConnState==='idle'||userConnState==='reconnecting'||userConnState==='sender-offline'))ND.begin(true);
+  return r;
+};
+
+/* choosing a different sender by hand stops the old reconnect loop */
+var baseWsSend=wsSend;
+wsSend=function(obj){
+  if(obj&&(obj.type==='request-join'||obj.type==='connect-request-to-room'))ND.stop();
+  return baseWsSend(obj);
+};
+
+/* 7. manual control */
+ND.userDisconnect=function(){
+  var sv=ND.saved();
+  ND.stop();ND.clearSaved();
+  if(sv)wsSend({type:'leave',hostDid:sv.did});
+  quietClose();
+  showUserState('idle');
+  var ut=$id('userTransfer');if(ut)ut.classList.remove('visible');
+  toast('Disconnected','You disconnected from the sender.','info');
+  log('You disconnected from the sender.','info','user');
+};
+(function(){
+  var b=$id('uStatusConnected');
+  if(!b||$id('ndDisc'))return;
+  var btn=document.createElement('button');
+  btn.id='ndDisc';btn.type='button';btn.className='btn btn-sm btn-ghost';btn.style.marginLeft='auto';btn.textContent='Disconnect';
+  btn.onclick=ND.userDisconnect;
+  b.appendChild(btn);
+})();
+var baseSwitch=switchRole;
+switchRole=function(){
+  if(currentRole==='admin'&&wsOk)wsSend({type:'end-session'}); /* sender closes its session on purpose */
+  if(currentRole==='user'){
+    var sv=ND.saved();
+    if(sv&&wsOk)wsSend({type:'leave',hostDid:sv.did});
+    ND.stop();ND.clearSaved();quietClose();
+  }
+  lsDel(KEY_ROLE);
+  return baseSwitch();
+};
+
+/* 8. coming back to the page: go straight back into the role you were using */
+var baseChoose=chooseRole;
+chooseRole=function(role){lsSet(KEY_ROLE,role);return baseChoose(role);};
+var savedRole=lsGet(KEY_ROLE);
+if(savedRole==='admin'||savedRole==='user'){
+  var rs=$id('roleScreen');if(rs)rs.style.display='none';
+  var go=function(){if(!currentRole)chooseRole(savedRole);};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
+}
+})();
 </script>
 </body>
 </html>
