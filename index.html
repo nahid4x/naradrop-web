@@ -3346,6 +3346,17 @@ renderOverview=function(){
 };
 var baseSwitch2=switchRole;
 switchRole=function(){ND.tx={};var r=baseSwitch2();applyRoleNav();return r;};
+
+/* 10. receiver already connected (or restoring): hide "Available senders" and the code box */
+function syncRxCards(){
+  var hide=currentRole==='user'&&(userConnState==='connected'||userConnState==='reconnecting');
+  var sc=$id('sendersCard'),mt=$id('manualToggle'),mc=mt?mt.closest('.card'):null;
+  if(sc)sc.style.display=hide?'none':'';
+  if(mc)mc.style.display=hide?'none':'';
+}
+var baseShow3=showUserState;
+showUserState=function(){var r=baseShow3.apply(this,arguments);syncRxCards();return r;};
+setInterval(syncRxCards,400);
 })();
 </script>
 </body>
